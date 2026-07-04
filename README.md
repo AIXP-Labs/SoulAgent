@@ -8,7 +8,7 @@
 
 [中文文档](README_CN.md) | English
 
-Packages the **SoulBot Execute Engine** as Claude Code and Codex skills: invoke it in the host and the current session acts as the **orchestrator**, driving and strictly executing the full AIAP engine — chat, Yijing divination, and creating / evolving AIAP packages.
+Packages the **SoulBot Execute Engine** as Claude Code and Codex skills: invoke it in the host and the current session acts as the **orchestrator**, driving and strictly executing the full engine — chat, Yijing divination, creating / evolving AIAP packages, and **running / creating AISP skills** (dual-protocol: the engine natively executes both AIAP programs and single-file AISP skills with machine-enforced contract red lines).
 
 - **Path A**: official Claude Code CLI + subscription, **no** soulacp / ACP layer. The current session *is* the orchestrator.
 - **Self-contained plugins**: `claude_code_plugin/` and `codex_plugin/` each bundle their own `skills/run/soulagent/` engine copy. The repo root holds docs, sync scripts, and repo-level metadata.
@@ -67,9 +67,16 @@ SoulAgent run skill when you want Codex to orchestrate the bundled engine.
 │       └── soulagent\                      ← bundled engine (addressed as ${CLAUDE_SKILL_DIR}\soulagent\)
 │           ├── start.aisop.json          ← AIAP bootstrap program (Bootstrap→RunEngine→endNode)
 │           ├── start.py                  ← terminal bootstrap CLI (self-locating via __file__)
-│           ├── aiap\                     ← executable AIAP packages (registry source)
+│           ├── aiap\                     ← AIAP programs + aiap_list.py (registry generator)
+│           │   ├── soulbot_aisp_creator_evolution_aiap\   (node: heavy-track AISP creator)
 │           │   ├── soulbot_creator_evolution_aiap\        (node)
 │           │   └── soulbot_yijing_divination_aiap\        (normal: Yijing divination)
+│           ├── aisp\                     ← AISP skills + aisp_list.py (registry generator)
+│           │   ├── aisp_creator_evolution_aisp\           (native light-track AISP creator)
+│           │   ├── random_draw_aisp\                      (CSPRNG random pick example)
+│           │   ├── redline_breach_test_aisp\              (hard-gate probe: a conforming runtime MUST halt)
+│           │   └── _shared\                               (cross-skill scope:shared resources)
+│           ├── aisp_store\               ← created-skill inventory (delivery ≠ install)
 │           ├── soulbot_execute_engine_aiap\  ← Execute Engine Router + engines + python_tools
 │           └── soulbot_intent_classifier_aiap\
 ├── codex_plugin\                         ← self-contained Codex plugin
@@ -239,14 +246,17 @@ The text after the colon is the `user_message` — provided the context can loca
 
 ---
 
-## The three task shapes
+## The task shapes
 
-The engine's Router **matches your message to an AIAP package**; if nothing matches, it replies directly.
+The engine's Router **matches your message to a package — an AIAP program or an AISP skill**; if nothing matches, it replies directly. If **several packages cover the same intent and you did not name one**, the Router **stops and presents a numbered candidate list** (Axiom 0 — you decide; a protocol word describing the *product*, e.g. "create an AISP skill", does not count as naming an executor).
 
 | You want to | Say | Path taken |
 |---|---|---|
 | **Chat / ask** | `…hello` / `…what can you do` | no specialized package → **direct_reply** (lightest, no engine, no sub-agent) |
 | **Yijing divination** | `…cast a hexagram: is today good for a release?` | matches `soulbot_yijing_divination` (**normal** mode, node loop, mostly inline) |
+| **Run an AISP skill** | `…random_draw: pick one of A/B/C` | matches `random_draw_aisp` (**node** mode, single-file skill, contract red lines enforced) |
+| **Verify the hard gate** | `…run redline_breach_test_aisp` | deliberately violates its own red line — the engine **MUST HARD_FAIL halt** (halt = pass) |
+| **Create an AISP skill** | `…创建一个 AISP 技能:<X>` | **two creators cover this intent → the Router stops and asks you** (heavy AIAP track vs native light track); products land in `aisp_store/` |
 | **Create / evolve AIAP** | `…use creator to evolve <your-aiap-name>` | matches `soulbot_creator_evolution` (**node** mode, **dispatches sub-agents**, heaviest/slowest) |
 
 > For a first try, start with **chat** or **divination** (lightweight). `creator` evolution is a full pipeline (a dozen-plus to ~two dozen nodes, multiple sub-agents, possibly minutes). See [GUIDE_EN.md](GUIDE_EN.md) for per-task walkthroughs.
@@ -264,9 +274,13 @@ invocation
   ▼
 start.aisop.json  (AIAP bootstrap program, 3 orchestration nodes)
   ├─ [1] Bootstrap  → run start.py "<user_message>" from the adapter's bundled engine directory
-  │                   start.py rejects empty input, defensively joins split argv, then builds cache(turn) + loads registry via __file__
+  │                   start.py rejects empty input, defensively joins split argv, then builds cache(turn)
+  │                   + loads the DUAL-PROTOCOL registry (aiap_list.py / aisp_list.py generators;
+  │                   folders are the source of truth, caches self-heal; bootstrap JSON carries
+  │                   aiap_dir + aisp_dir + a merged registry, AISP entries tagged protocol:'AISP')
   ├─ [2] RunEngine  → physically read Router main.aisop.json; run match→execute→engineExec→endNode
-  │                   · match: match user_message to an AIAP package (no match → direct reply)
+  │                   · match: match user_message to a package — AIAP program or AISP skill
+  │                     (no match → direct reply; MULTI-CANDIDATE ambiguity → numbered list, WAIT for user)
   │                   · execute: record target/loading_mode into _index.json
   │                   · engineExec: pick node/normal engine by loading_mode, run the node loop
   │                       - node mode: agent nodes dispatched through the host's real sub-agent mechanism
@@ -287,10 +301,13 @@ As the orchestrator, the current session must obey (details in `start.aisop.json
 - **PACKAGE_TOOLS**: bundled AIAP packages may declare optional tools such as `web_search` / `web_fetch`; if the active host does not provide them, the orchestrator must use the package's documented degradation path or stop with a capability error, never fabricate external evidence.
 - **SOVEREIGNTY**: run `user_gate_audit.py --enforce` after every terminal-status node; on `WAITING_USER`, forward the gate question **verbatim** and **STOP** — never decide for the user.
 - **SCOPE**: write only under the run's `cache_dir`; **do not modify** engine production files (`.aisop.json` / `python_tools` / `AIAP.md` / `quality_baseline.json`) unless the task explicitly authorizes a real evolution that runs all the way through ReviewFinalize.
+- **ROUTING (two-sided)**: a routing-ambiguity stop (the Router's numbered candidate list) is a **designed** stop — forward it and halt exactly like a user gate. Conversely, once the target is decided, execute **continuously** to completion or a designed gate (`sys.io.confirm` / user gate) or HARD_FAIL — never pause mid-run to ask "shall I continue"; unnecessary stops dilute real gates.
 
 ### What to do on WAITING_USER (a user gate)
 
 When the engine hits a decision that's yours to make, it **stops and asks** (a sovereignty gate). To answer: invoke again with your answer as the argument (e.g. `/soulagent:run <your answer>`). `start.py` **automatically reuses the in_progress turn** and resumes the same node (RESUME mode), not from scratch.
+
+The **routing-ambiguity stop works the same way**: when several packages cover your intent and you didn't name one, the Router presents a numbered candidate list and waits — answer with the number (or the package name) via the same re-invocation, and the run resumes with your choice.
 
 ---
 
@@ -377,8 +394,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\release_check.ps1
 
 ## Quick facts
 
-- Engine: **SoulBot Execute Engine Router**
-- AIAP packages: `soulbot_creator_evolution` (node) · `soulbot_yijing_divination` (normal)
+- Engine: **SoulBot Execute Engine Router** (dual-protocol: AIAP programs + AISP skills; contract red lines are hard gates — violation → HARD_FAIL halt; routing ambiguity → numbered list, you decide)
+- AIAP packages: `soulbot_aisp_creator_evolution` (node, heavy-track AISP creator) · `soulbot_creator_evolution` (node) · `soulbot_yijing_divination` (normal)
+- AISP skills (mounted, routable): `aisp_creator_evolution_aisp` · `random_draw_aisp` · `redline_breach_test_aisp` (hard-gate probe) — created skills land in `aisp_store/` (delivery ≠ install)
 - No `soulbot_chat` in the registry → chat goes through **direct_reply**
 - Invocation: Claude `/soulagent:run <task>`; Codex `Use $soulagent-run ...`; Form 2 `执行 start.aisop.json 指令：<task>`
 - Roots: repo root = `<path-to>\SoulAgent`; Claude plugin = `claude_code_plugin/`; Codex plugin = `codex_plugin/`; host-neutral adapter = `soulagent/`; each adapter keeps `SKILL.md` at `skills/run/` or equivalent and the engine at `soulagent/`
@@ -400,7 +418,9 @@ AIXP Labs develops and maintains the following core projects:
 | [AIRP](https://airp.dev) | AI RMB Protocol — Mainland China commerce, RMB licensed settlement | airp.dev |
 | [AIBP](https://aibp.dev) | AI Bot Protocol — social communication and trust | aibp.dev |
 | [AIAP](https://aiap.dev) | AI Application Protocol — governance and compliance | aiap.dev |
+| [AISP](https://aisp.dev) | AI Skill Protocol — single-file skills with machine-enforced contract red lines | aisp.dev |
 | [AISOP](https://aisop.dev) | AI Standard Operating Protocol — flow program definition | aisop.dev |
+| [SoulSkill](https://soulskill.dev) | AISP skill reference library & multi-CLI plugin distribution | soulskill.dev |
 | [SoulAgent](https://soulagent.dev) | Drop-in AI agent invoked directly by any CLI / SDK / IDE **(this project)** | soulagent.dev |
 | [SoulBot](https://soulbot.dev) | AI agent runtime & orchestration framework (scheduling, agent-spawn, inter-agent comms) | soulbot.dev |
 | [SoulACP](https://soulacp.dev) | Adapter library — bridging CLI tools and LLM providers | soulacp.dev |

@@ -8,7 +8,7 @@
 
 [English](README.md) | 中文文档
 
-把 **SoulBot Execute Engine** 包装成 Claude Code 与 Codex 技能：在宿主里调用，当前会话就作为**编排器（orchestrator）**，引导并严格执行整套 AIAP 引擎 —— 可对话、占卜、创建 / 演化 AIAP 程序包。
+把 **SoulBot Execute Engine** 包装成 Claude Code 与 Codex 技能：在宿主里调用，当前会话就作为**编排器（orchestrator）**，引导并严格执行整套引擎 —— 可对话、占卜、创建 / 演化 AIAP 程序包，以及**运行 / 创建 AISP 技能**（双协议：引擎原生执行 AIAP 程序与单文件 AISP 技能，契约红线为机器强制硬门）。
 
 - **路径方案（Path A）**：官方 Claude Code CLI + 订阅，**不经** soulacp / ACP 层。当前会话本身就是编排器。
 - **自包含插件**：`claude_code_plugin/` 与 `codex_plugin/` 都各自打包一份 `skills/run/soulagent/` 引擎。仓库根只放文档、同步脚本与仓库级元数据。
@@ -66,9 +66,16 @@ codex plugin marketplace add .
 │       └── soulagent\                      ← 引擎（经 ${CLAUDE_SKILL_DIR}\soulagent\ 寻址）
 │           ├── start.aisop.json          ← AIAP 引导程序（Bootstrap→RunEngine→endNode）
 │           ├── start.py                  ← 终端引导 CLI（__file__ 自定位）
-│           ├── aiap\                     ← 可执行 AIAP 包（registry 来源）
+│           ├── aiap\                     ← AIAP 程序 + aiap_list.py（注册表生成器）
+│           │   ├── soulbot_aisp_creator_evolution_aiap\   （node：重轨 AISP 创建器）
 │           │   ├── soulbot_creator_evolution_aiap\        （node）
 │           │   └── soulbot_yijing_divination_aiap\        （normal：易经占卜）
+│           ├── aisp\                     ← AISP 技能 + aisp_list.py（注册表生成器）
+│           │   ├── aisp_creator_evolution_aisp\           （原生轻轨 AISP 创建器）
+│           │   ├── random_draw_aisp\                      （CSPRNG 随机抽签示例）
+│           │   ├── redline_breach_test_aisp\              （硬门探针：合规 runtime 必须停机）
+│           │   └── _shared\                               （跨技能 scope:shared 共享资源）
+│           ├── aisp_store\               ← 创建产物库存（交付 ≠ 装机）
 │           ├── soulbot_execute_engine_aiap\  ← 执行引擎 Router + engines + python_tools
 │           └── soulbot_intent_classifier_aiap\
 ├── codex_plugin\                         ← 自包含 Codex 插件
@@ -238,12 +245,15 @@ Use $soulagent-run to create or evolve an AIAP package.
 
 ## 三种任务怎么写
 
-引擎的 Router 会把你的话**匹配到一个 AIAP 包**，匹配不到就直接对话回复。
+引擎的 Router 会把你的话**匹配到一个包——AIAP 程序或 AISP 技能**，匹配不到就直接对话回复。若**多个包覆盖同一意图且你没有点名**，Router 会**停下来列出编号候选等你选**（公理 0——你决定；产品描述里的协议词如「创建一个 AISP 技能」不构成执行器点名）。
 
 | 你想做什么 | 怎么说 | 走哪条路 |
 |---|---|---|
 | **闲聊 / 提问** | `…你好` / `…你能做什么` | 无专用包匹配 → **direct_reply**（最轻，无引擎、无 sub-agent） |
 | **易经占卜** | `…帮我算一卦：今天适合发布吗` | 匹配 `soulbot_yijing_divination`（**normal** 模式，节点循环、多为 inline） |
+| **运行 AISP 技能** | `…random_draw：从 A/B/C 里抽一个` | 匹配 `random_draw_aisp`（**node** 模式，单文件技能，契约红线强制） |
+| **验证红线硬门** | `…运行 redline_breach_test_aisp` | 故意违反自己的红线 —— 引擎**必须 HARD_FAIL 停机**（停机即通过） |
+| **创建 AISP 技能** | `…创建一个 AISP 技能:<X>` | **两个创建器都覆盖此意图 → Router 停下来问你**（重轨 AIAP vs 原生轻轨）；产物落 `aisp_store/` |
 | **创建 / 演化 AIAP** | `…使用 creator 进化 <你的-aiap-名称>` | 匹配 `soulbot_creator_evolution`（**node** 模式，**派 sub-agent**，最重、最慢） |
 
 > 第一次体验建议从**闲聊**或**占卜**开始（轻量）；`creator` 演化是完整流水线（十几到二十几个节点、派多个 sub-agent、可能几分钟）。逐任务走查见 [GUIDE_CN.md](GUIDE_CN.md)。
@@ -261,9 +271,13 @@ Use $soulagent-run to create or evolve an AIAP package.
   ▼
 start.aisop.json  (AIAP 引导程序，3 个编排节点)
   ├─ [1] Bootstrap  → 从适配器打包的引擎目录运行 start.py "<user_message>"
-  │                   start.py 先拒绝空输入，防御性合并 split argv，再经 __file__ 建 cache(turn) + 载 registry
+  │                   start.py 先拒绝空输入，防御性合并 split argv，再经 __file__ 建 cache(turn)
+  │                   + 载**双协议** registry（aiap_list.py / aisp_list.py 生成式注册表；
+  │                   文件夹为唯一真相、缓存自愈；bootstrap JSON 带 aiap_dir + aisp_dir +
+  │                   合并 registry，AISP 条目带 protocol:'AISP' 标签）
   ├─ [2] RunEngine  → 物理读取 Router main.aisop.json，执行 match→execute→engineExec→endNode
-  │                   · match：把 user_message 匹配到某个 AIAP 包（匹配不到→直接回复）
+  │                   · match：把 user_message 匹配到一个包 —— AIAP 程序或 AISP 技能
+  │                     （匹配不到→直接回复；多候选歧义→编号列表停等你选）
   │                   · execute：把 target/loading_mode 记进 _index.json
   │                   · engineExec：按 loading_mode 选 node/normal engine，跑节点循环
   │                       - node 模式：agent 节点通过宿主真实 sub-agent 机制派发
@@ -284,10 +298,13 @@ start.aisop.json  (AIAP 引导程序，3 个编排节点)
 - **PACKAGE_TOOLS**：内置 AIAP 包可以声明 `web_search` / `web_fetch` 等可选工具；若当前宿主不提供这些工具，编排器必须走该包声明的降级路径或以能力缺失停止，绝不能编造外部证据。
 - **SOVEREIGNTY（主权）**：每个 terminal-status 节点后跑 `user_gate_audit.py --enforce`；遇 `WAITING_USER` **原文转达**门问题并**停止**，绝不替用户决定。
 - **SCOPE**：只在本次 `cache_dir` 下写文件；**不修改**引擎生产文件（`.aisop.json` / `python_tools` / `AIAP.md` / `quality_baseline.json`），除非任务明确授权一次跑完 ReviewFinalize 的真实进化。
+- **ROUTING（两面纪律）**：路由歧义停机（Router 的编号候选列表）是**设计内的停**——像用户门一样原样转发并停等。反之，目标一旦选定就**连续执行**到完成或设计门（`sys.io.confirm` / 用户门）或 HARD_FAIL——绝不中途停下来问「要继续吗」；无谓停顿也是主权违规（稀释真门）。
 
 ### 遇到 WAITING_USER（用户门）怎么办
 
 引擎遇到需要你拍板的地方会**停下来问你**（主权门）。回答方式：再次调用并把回答作为参数（如 `/soulagent:run <你的回答>`）。`start.py` 会**自动复用 in_progress 的那个 turn**，续跑同一个节点（RESUME 模式），不会从头再来。
+
+**路由歧义停机的回答方式相同**：多个包覆盖你的意图且未点名时，Router 会列出编号候选并停等——用同样的再调用方式回答编号（或包名），运行就带着你的选择续跑。
 
 ---
 
@@ -374,8 +391,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\release_check.ps1
 
 ## 关键事实速记
 
-- 引擎：**SoulBot Execute Engine Router**
-- AIAP 包：`soulbot_creator_evolution`(node) · `soulbot_yijing_divination`(normal)
+- 引擎：**SoulBot Execute Engine Router**（双协议：AIAP 程序 + AISP 技能；契约红线为硬门——违约即 HARD_FAIL 停机；路由歧义→编号列表你决定）
+- AIAP 包：`soulbot_aisp_creator_evolution`(node，重轨 AISP 创建器) · `soulbot_creator_evolution`(node) · `soulbot_yijing_divination`(normal)
+- AISP 技能（挂载可路由）：`aisp_creator_evolution_aisp` · `random_draw_aisp` · `redline_breach_test_aisp`（硬门探针）—— 创建的技能默认落 `aisp_store/`（交付 ≠ 装机）
 - registry 无 `soulbot_chat` → 闲聊走 **direct_reply** 直接回复
 - 调用：Claude `/soulagent:run <任务>`；Codex `Use $soulagent-run ...`；形态 2「执行 start.aisop.json 指令：<任务>」
 - 根目录：仓库根 = `<path-to>\SoulAgent`；Claude 插件 = `claude_code_plugin/`；Codex 插件 = `codex_plugin/`；宿主中立适配器 = `soulagent/`；每个适配器把 `SKILL.md` 放在 `skills/run/` 或等效位置，引擎放在 `soulagent/`
@@ -397,7 +415,9 @@ AIXP Labs 开发并维护以下核心项目：
 | [AIRP](https://airp.dev) | AI RMB Protocol —— 中国大陆商务、人民币持牌结算 | airp.dev |
 | [AIBP](https://aibp.dev) | AI Bot Protocol —— 社交通信与信任 | aibp.dev |
 | [AIAP](https://aiap.dev) | AI Application Protocol —— 治理与合规 | aiap.dev |
+| [AISP](https://aisp.dev) | AI Skill Protocol —— 单文件技能包，机器强制的契约红线 | aisp.dev |
 | [AISOP](https://aisop.dev) | AI Standard Operating Protocol —— 流程程序定义 | aisop.dev |
+| [SoulSkill](https://soulskill.dev) | AISP 技能参考库 & 多 CLI 插件分发 | soulskill.dev |
 | [SoulAgent](https://soulagent.dev) | 任何 CLI / SDK / IDE 直接调用的 drop-in AI agent **（本项目）** | soulagent.dev |
 | [SoulBot](https://soulbot.dev) | AI agent 运行时 & 自编排框架（定时、建 agent、agent 间通信） | soulbot.dev |
 | [SoulACP](https://soulacp.dev) | 适配库 —— 桥接 CLI 工具与 LLM 提供方 | soulacp.dev |
