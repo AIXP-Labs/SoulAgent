@@ -47,6 +47,8 @@ htmlcov/
 # Build outputs / package & node artifacts (bundled example apps)
 dist/
 build/
+site/
+*.whl
 *.egg
 node_modules/
 .vite/
@@ -55,8 +57,10 @@ node_modules/
 
 # Atomic-write temp files (write .tmp then rename)
 *.tmp
+_tmp_*
+.tmp_*/
 
-# ── AIAP engine runtime state — PRIVATE ──
+# ── SoulAgent 1.0.0 engine runtime state — PRIVATE ──
 # .execution_cache/conversation_context.json holds ALL real user prompts +
 # per-turn caches. Absolute paths + session content — never publish.
 **/.execution_cache/
@@ -75,7 +79,25 @@ node_modules/
 # ── AIAP package user data — PRIVATE ──
 # Yijing divination history + audit log (user questions / results / timestamps)
 **/yijing_history/
+**/yijing_memory/
 **/.audit_log.json
+**/._save_record/
+# Stock analyzer data (analyses, claims, calibration, watchlist, alerts, reports)
+**/stock_history/
+**/claim_ledger/
+**/calibration_history/
+**/calibration_evidence/
+**/feature_history/
+**/removed_history/
+**/stock_alerts/
+**/stock_reports/
+**/watchlist/
+**/watchlist.json
+
+# ── SoulRun ──
+# Run records in the working folder (user words + answers) and the registry lock
+**/.soulrun_cache/
+**/.registry.lock
 
 # Manual backups — never commit
 *.bak

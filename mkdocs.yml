@@ -1,0 +1,138 @@
+# Documentation site. Its pages are documents of this repository: extra.repo_pages lists them and docs/site_pages.py
+# puts them in. Preview: python -B -m mkdocs serve. Build: python -B -m mkdocs build --strict (without -q, which hides
+# the warnings from the strict check). README.md, "Development and Release Checks", names the packages.
+site_name: SoulAgent
+site_description: Programs of SoulBot's default agent in one SoulRun agent folder, packaged as Claude Code and Codex plugins
+site_author: AIXP Labs
+site_url: https://soulagent.dev/
+repo_url: https://github.com/AIXP-Labs/SoulAgent
+repo_name: AIXP-Labs/SoulAgent
+edit_uri: ""
+copyright: Copyright 2026 AIXP Labs · Apache License 2.0
+
+docs_dir: docs
+strict: true
+hooks:
+  - docs/site_pages.py
+exclude_docs: |
+  *.py
+  __pycache__/
+
+nav:
+  - Home: index.md
+  - Guide: guide.md
+  - 中文:
+      - 说明: zh/index.md
+      - 使用指南: zh/guide.md
+  - Reference:
+      - Architecture: architecture.md
+      - The Agent Folder: agent-folder.md
+      - AIAP Programs: aiap-programs.md
+      - AISP Creator: aisp-creator.md
+      - Claude Code Plugin: claude-code-plugin.md
+      - Codex Plugin: codex-plugin.md
+      - Reference Tools: reference-tools.md
+  - Privacy and Security:
+      - Privacy: privacy.md
+      - Security: security.md
+  - Project:
+      - Changelog: changelog.md
+      - Contributing: contributing.md
+      - 贡献指南: zh/contributing.md
+      - Governance: governance.md
+      - Code of Conduct: code-of-conduct.md
+      - License: https://github.com/AIXP-Labs/SoulAgent/blob/main/LICENSE
+      - NOTICE: https://github.com/AIXP-Labs/SoulAgent/blob/main/NOTICE
+
+extra:
+  # page of the site: document of the repository
+  repo_pages:
+    index.md: README.md
+    guide.md: GUIDE_EN.md
+    zh/index.md: README_CN.md
+    zh/guide.md: GUIDE_CN.md
+    architecture.md: ARCHITECTURE.md
+    agent-folder.md: soulagent/README.md
+    aiap-programs.md: soulagent/aiap/README.md
+    aisp-creator.md: soulagent/aisp/README.md
+    claude-code-plugin.md: claude_code_plugin/README.md
+    codex-plugin.md: codex_plugin/README.md
+    reference-tools.md: tools/README.md
+    privacy.md: PRIVACY.md
+    security.md: SECURITY.md
+    changelog.md: CHANGELOG.md
+    contributing.md: CONTRIBUTING.md
+    zh/contributing.md: CONTRIBUTING_CN.md
+    governance.md: GOVERNANCE.md
+    code-of-conduct.md: CODE_OF_CONDUCT.md
+  alternate:
+    - name: English
+      link: ./
+      lang: en
+    - name: 中文
+      link: ./zh/
+      lang: zh
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/AIXP-Labs
+      name: AIXP Labs on GitHub
+
+theme:
+  name: material
+  language: en
+  font: false  # the reader's own fonts; nothing is loaded from Google
+  icon:
+    repo: fontawesome/brands/github
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: orange
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      accent: orange
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - navigation.tracking
+    - navigation.footer
+    - toc.follow
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+
+plugins:
+  - search:
+      # words end at spaces and punctuation, and each Chinese character starts a new one, so Chinese can be searched
+      separator: '[\s\-,:!?=()\[\]"`/、，。；：！？（）「」《》·]+|\.(?!\d)|(?=[\u4e00-\u9fff])'
+
+markdown_extensions:
+  - tables
+  - toc:
+      permalink: true
+      toc_depth: 3
+      # the heading anchors GitHub makes, Chinese headings included
+      slugify: !!python/object/apply:pymdownx.slugs.slugify
+        kwds:
+          case: lower
+  - pymdownx.highlight
+  - pymdownx.superfences
+
+validation:
+  nav:
+    omitted_files: warn
+    not_found: warn
+    absolute_links: warn
+  links:
+    not_found: warn
+    anchors: warn
+    absolute_links: warn
+    unrecognized_links: warn

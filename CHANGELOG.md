@@ -5,6 +5,82 @@ All notable changes to SoulAgent are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-12-21
+
+SoulAgent no longer carries an engine. It is one SoulRun agent folder,
+`soulagent/`, with programs of SoulBot's default agent, packaged as a Claude
+Code plugin and a Codex plugin; every program runs through SoulRun
+(`soulrun>=1.0.4`).
+
+It breaks the invocation in Codex (the skill is now `soulagent:run`) and the
+package layout; see Changed and Removed. Updating installs a fresh plugin copy:
+any history or created skills kept in the 1.0.0 copy are lost. Copy them out
+first; see "Upgrading from 1.0.0" in the README.
+
+### Added
+
+- **Agent folder `soulagent/`** — one entry `SKILL.md`, a short `README.md`,
+  `aisp/` and `aiap/` with their index scripts and indexes; both plugins carry
+  it as `skills/run/`.
+- **Entry `soulagent/SKILL.md`** — written by `scripts/soulagent_skill_md.py`
+  from the AIAP V1.0.0 `SKILL.md` template; it checks the installed SoulRun,
+  asks before installing it, and starts `soulrun --agent-dir` on the folder.
+  It keeps `disable-model-invocation: true`, so in Claude Code only the user
+  starts it (`/soulagent:run`).
+- **US stock analysis** — SoulBot's stock analyzer (2.4.0), unmodified.
+- **`tools/`** — unmodified AISP V1.0.0 reference tools and the AIAP V1.0.0
+  `SKILL.md` template tool.
+- **Codex policy file** — the Codex copy adds `agents/openai.yaml`
+  (`allow_implicit_invocation: false`) beside the nested AISP `SKILL.md`.
+- **`scripts/sync_claude_plugin.ps1`** (with `-Check`), which copies the agent
+  folder into the Claude Code plugin.
+- **Docs** — `GUIDE_EN.md` and `GUIDE_CN.md` rewritten per program; a
+  documentation site (`mkdocs.yml`, `docs/site_pages.py`) whose pages are the
+  repository's own documents.
+
+### Changed
+
+- The Codex skill is now `soulagent:run` (was `soulagent-run`).
+- The Claude Code skill no longer approves tools in advance (1.0.0 set
+  `allowed-tools` for Read, Write, Task and Python commands); Claude Code asks
+  according to the user's own permission settings.
+- Run records are kept by SoulRun in `.soulrun_cache` in the working folder
+  (was `.execution_cache` inside the plugin).
+- Yijing program 1.20.0 → 1.24.5 (SoulBot, unmodified, with SoulBot's AIAP
+  index script).
+- AISP creator: replaced by the one in the AISP V1.0.0 release. Both are
+  numbered 1.1.0, but the one in SoulAgent 1.0.0 does not pass the AISP V1.0.0
+  validator.
+- Python 3.11 or newer is needed (for SoulRun; 1.0.0 worked with 3.10).
+- `scripts/sync_codex_plugin.ps1` and `scripts/release_check.ps1` rewritten for
+  the agent folder. Without any CLI, the release check covers the folder layout,
+  the entry text, both indexes, AISP validation, Markdown links, the plugin
+  copies, the manifests, leftover run data, and the release version in the
+  manifests, the CHANGELOG, the README badges and project lines, and the
+  footers. When the `claude` or `codex` CLI is present, it also runs
+  `claude plugin validate` or a Codex marketplace smoke test.
+- Documentation, manifests and metadata rewritten for the new layout.
+
+### Removed
+
+- The bundled SoulBot Execute Engine 5.52 (three copies), `start.py`,
+  `start.aisop.json`, the intent classifier and the host-neutral "Form 2" entry.
+- The AIAP creators `soulbot_creator_evolution_aiap` and
+  `soulbot_aisp_creator_evolution_aiap`, and the AISP skills
+  `random_draw_aisp` and `redline_breach_test_aisp`.
+- `aisp_store/`, the folder where 1.0.0 put created AISP skills; the AISP
+  creator now shows the destination folder and asks before it writes.
+- The Codex interface file beside the entry (`agents/openai.yaml` with the
+  display name "SoulAgent Run" and the `$soulagent-run` default prompt); the
+  Codex plugin manifest's `interface` now gives the display name and prompts.
+- `scripts/sync_plugin_engines.ps1` and the release checks that belonged to the
+  engine or to `start.py`, the host-neutral entry and Git metadata.
+- The general checks of the 1.0.0 release gate that the new gate does not
+  repeat: repository policy files, parsing of every JSON and YAML file, Python
+  and PowerShell syntax, LF line endings, the privacy and secret scan, README
+  heading alignment, documentation hygiene, the Claude packaging and archive
+  smoke test, and the `-RequireHostCli` switch.
+
 ## [1.0.0] - 2026-05-30
 
 Initial release. Packages the **SoulBot Execute Engine** as Claude Code and Codex skill plugins, with a host-neutral direct engine entry.
@@ -32,8 +108,9 @@ Initial release. Packages the **SoulBot Execute Engine** as Claude Code and Code
 - **SOVEREIGNTY** — `user_gate_audit.py --enforce` after terminal-status nodes; halt at `WAITING_USER`, never self-approve.
 - **SCOPE** — writes confined to the run's `cache_dir`; engine production files untouched without explicit evolution authorization.
 
-[1.0.0]: https://github.com/AIXP-Labs/SoulAgent/releases/tag/v1.0.0
+[1.1.0]: https://github.com/AIXP-Labs/SoulAgent/releases/tag/v1.1.0
+[1.0.0]: https://github.com/AIXP-Labs/SoulAgent/tree/5e613a1880e6d526783229b85d0f5cd09b8ecb0e
 
 ---
 
-Align Axiom 0: Human Sovereignty and Wellbeing. Version: SoulAgent V1.0.0. www.soulagent.dev
+Align Axiom 0: Human Sovereignty and Wellbeing. Version: SoulAgent V1.1.0. www.soulagent.dev

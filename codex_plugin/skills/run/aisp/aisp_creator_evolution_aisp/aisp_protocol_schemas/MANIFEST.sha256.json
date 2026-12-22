@@ -1,0 +1,33 @@
+{
+  "manifest_version": "1.0",
+  "directory": "aisp_protocol_schemas",
+  "snapshot_date": "2026-12-12",
+  "source_url": "https://github.com/AIXP-Labs/AISP/tree/main/schemas",
+  "source_commit": "uncommitted-working-tree",
+  "snapshot_state": "working_tree_revision",
+  "snapshot_note": "Local internal protocol candidate copied from the working tree; no Git or network verification. Per-file hashes are local integrity only, not upstream commit or trust proof.",
+  "scope": "complete contents copied from the AISP protocol schemas directory; README.md and this manifest are local snapshot metadata",
+  "trust_boundary": "sha256 values provide local integrity evidence only; they do not prove upstream trust, safety, or provenance",
+  "files": [
+    {
+      "path": "aisp-contract-v1.schema.json",
+      "bytes": 4976,
+      "sha256": "285b5792dc0cbf011bb9219b47180c99a8ccc5afd77807c3ad2c43e9bb77c0c0"
+    },
+    {
+      "path": "registry-manifest-v1.schema.json",
+      "bytes": 2699,
+      "sha256": "1fd5409561adcaa7891276dc15fd11b17dfa81f124effa4c13b080dd669a9a86"
+    },
+    {
+      "path": "runtime-trace-v1.schema.json",
+      "bytes": 1683,
+      "sha256": "46aaba6fe4551c3c4983a5c7c2496ec76fc12965947f480d9cff8b86c06b8f5e"
+    },
+    {
+      "path": "tool-capabilities-v1.schema.json",
+      "bytes": 1406,
+      "sha256": "49b7f97d536fcae33a701cc617c68e930e7f47582890c7682ea2d9339551f01c"
+    }
+  ]
+}

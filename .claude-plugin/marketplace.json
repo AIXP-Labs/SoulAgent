@@ -1,18 +1,35 @@
 {
   "name": "soulagent",
-  "owner": { "name": "SoulAgent.dev", "email": "noreply@SoulAgent.dev" },
-  "description": "SoulAgent plugin marketplace for Claude Code — AISOP/AIAP-powered agents.",
+  "owner": {
+    "name": "SoulAgent.dev",
+    "email": "noreply@SoulAgent.dev"
+  },
+  "description": "SoulAgent plugin marketplace for Claude Code - SoulBot's default agent, run through SoulRun.",
   "plugins": [
     {
       "name": "soulagent",
       "source": "./claude_code_plugin",
-      "description": "SoulBot Execute Engine as a Claude Code skill — chat / Yijing divination / AIAP create-evolve.",
-      "version": "1.0.0",
-      "author": { "name": "SoulAgent.dev", "email": "noreply@SoulAgent.dev" },
+      "description": "One skill, run (/soulagent:run), that runs SoulBot's default-agent programs through SoulRun.",
+      "version": "1.1.0",
+      "author": {
+        "name": "SoulAgent.dev",
+        "email": "noreply@SoulAgent.dev"
+      },
       "homepage": "https://soulagent.dev/",
       "repository": "https://github.com/AIXP-Labs/SoulAgent",
       "license": "Apache-2.0",
-      "keywords": ["ai", "agent", "skill", "aisop", "aiap", "soulbot", "yijing", "claude-code"],
+      "keywords": [
+        "ai",
+        "agent",
+        "skill",
+        "aisp",
+        "aiap",
+        "aisop",
+        "soulbot",
+        "soulrun",
+        "yijing",
+        "claude-code"
+      ],
       "category": "productivity"
     }
   ]

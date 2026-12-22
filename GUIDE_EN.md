@@ -2,99 +2,198 @@
 
 [中文](GUIDE_CN.md) | English
 
-> This guide goes deeper than the [README](README.md) on per-package usage and the engine internals. The README remains the source of truth for install commands and release packaging.
+This guide walks through each program. Install commands, the release gate and
+the limits are in the [README](README.md); the design is in
+[ARCHITECTURE.md](ARCHITECTURE.md).
+
+## 1. Starting SoulAgent
+
+- **Claude Code**: `/soulagent:run <what you want>`. Only you start it; the
+  model does not pick it on its own.
+- **Codex**: ask for it, for example "Use SoulAgent for an I Ching reading:
+  should I change jobs next month?".
+- **Another agent that supports Agent Skills**: have it read
+  `soulagent/SKILL.md`.
+
+Each time, the skill first checks the installed SoulRun (`soulrun>=1.0.4`, a
+Python package from PyPI that needs Python 3.11 or newer). When it is missing
+or too old, the agent shows the installation plan and asks you before it
+installs anything. It then starts SoulRun on the whole `soulagent/` folder (the
+agent folder); SoulRun picks the program that fits your words. When more than one fits, the
+agent asks you which one to run, with a recommendation; when none fits, it
+answers without running a program. Without SoulRun the agent tells you the
+request was not run; it does not execute the programs' `.aisop.json` files
+itself.
+
+A run makes many tool calls (in our tests about 35 for an I Ching reading and
+about 65 for a full stock analysis), and your host (Claude Code, Codex or
+another) may ask you to approve them: `soulrun` and Python commands, files
+written in your working folder and in the installed agent folder and, for
+stocks, web searches and page reads. The installed agent folder is outside your
+project, so a sandbox that allows writing only in the project can stop the run.
+If that happens, let your host write in that folder too
+([where it is](#5-where-your-data-goes)), then ask again.
+
+### Answering a program
+
+When a program stops to ask you something (a choice, a confirmation), answer in
+your next message, for example with the option's number; the agent continues
+the same run. The question stays open, also in a new session, as long as you
+work in the same folder: a new request is then taken as a reply to it and is
+not run. To do something else, answer first, or reply `stop` to end that run.
+
+When a run was cut off halfway, SoulAgent only reminds you of it until your
+whole message is `continue` or `cancel`.
+
+In a new Claude Code session, put such a reply after the command, for example
+`/soulagent:run continue`. No program has been run in Codex yet, so this is
+untried there; in Codex, reply in the session where the run started.
+
+## 2. I Ching (Yijing) readings
+
+SoulBot's Yijing program (`aiap/soulbot_yijing_divination_aiap/`) casts by the
+three-coin method with a Python tool and reads the main, changed, nuclear,
+reversed and opposite hexagrams, the changing lines, and all of them combined:
+
+```text
+/soulagent:run an I Ching reading: should I change jobs next month?
+```
+
+It can also interpret a hexagram you name, analyze changing lines, look up
+published explanations on the web and show your earlier readings, which it
+saves. When you ask much the same question again within 24 hours, it points to
+the earlier reading and asks before it casts again. In our test a reading took
+about 7 minutes. The readings are for reflection, cultural learning and
+entertainment, not predictions or professional advice.
+
+The program saves each question and a summary of its reading in
+`yijing_history/` inside its own folder (for an installed plugin, the plugin's
+copy). Its "clear my history" refuses in this layout; delete
+`yijing_history/` and `yijing_memory/` by hand to remove it.
+
+## 3. US stock analysis
+
+SoulBot's stock program (`aiap/soulbot_stock_analyzer_aiap/`) analyzes US
+stocks and ETFs from public sources. A plain `analyze MSFT` covers the economic
+background, technical indicators, fundamentals and an overall assessment:
+
+```text
+/soulagent:run analyze MSFT
+```
+
+Other views run one at a time, when you name them, for example
+`/soulagent:run risk analysis of NVDA`: risk, news and social sentiment, peers,
+backtest, options, analyst ratings, insider trades, financial health, or the
+trends of 2 to 5 stocks. The program can also show a market overview and your
+earlier analyses, and keep a watchlist and price alerts (checked only when the
+stock program starts, never pushed to you).
+
+A full analysis is long: in our test, MSFT took about 11 minutes until it asked
+whether to export the report, and about 3 more after the answer. Answer that
+question even if it is no; until you do, the run stays paused, waiting for you.
+
+The program declares MCP data sources (Alpha Vantage, SEC EDGAR) that SoulAgent
+does not provide. Without them the agent reads public web pages with the tools
+your host allows and may mark the run degraded. Figures it could not confirm in
+the text of a source, for example because it saw only a search summary, are
+labeled `unverified`; that can include the current price. The analysis is
+informational only: the program does not place trades, and its reports are not
+investment advice.
+
+The program saves its analyses, exported reports (in `stock_reports/`), claim
+ledgers, calibration records, watchlist and alerts in its own folder, not in
+your working folder; copy out a report you want to keep before you update the
+plugin. A signed report export uses a private signing key outside the agent
+folder, `~/.soulbot/stock_signing_ed25519.key`, and creates it on first use.
+
+## 4. Creating or evolving an AISP skill
+
+The AISP creator (`aisp/aisp_creator_evolution_aisp/`) creates a new AISP
+skill, evolves an existing one, or adapts a skill into a native AISP package.
+
+```text
+/soulagent:run create an AISP skill that turns meeting notes into action items
+```
+
+It needs a host that can start sub-agents; without that it stops and says so. It
+works on a private draft and validates each revision. It then shows you the
+draft and the exact destination folder (inside your working folder unless you
+name another) and asks before it writes anything there; before it replaces an
+original it asks once more. A skill evolved in place gets `.version_history/`
+and `.evolution_snapshot/` in its folder.
+
+In our test, evolving a small skill took about 27 minutes of running time and
+about 160 tool calls. It stopped twice: for the approval of the draft, and for
+the approval to replace the original. It checks the skill's files and, when the
+skill has scripts, runs their test cases with your rights, but it does not run
+the finished skill: try the new version on a real example before you rely on it.
+
+SoulAgent does not pick up a new skill: it is a separate folder with its own
+`SKILL.md`, which by default also runs through SoulRun. To use it, give that
+folder to your agent as a skill of its own; in Claude Code, copy it into
+`~/.claude/skills/`, or into `.claude/skills/` in one project, and start a new
+session.
+
+SoulAgent 1.1.0 no longer carries the AIAP creators of 1.0.0; creating or
+evolving AIAP programs is not part of this release.
+
+## 5. Where your data goes
+
+- SoulRun's run records, with your words and the answers, are in
+  `.soulrun_cache` in your working folder.
+- The programs' history is inside their own folders in the agent folder,
+  `aiap/soulbot_yijing_divination_aiap/` and
+  `aiap/soulbot_stock_analyzer_aiap/`.
+
+For an installed plugin the agent folder is the plugin's copy, normally:
+
+- Claude Code: `~/.claude/plugins/cache/soulagent/soulagent/<version>/skills/run/`
+- Codex: `~/.codex/plugins/cache/soulagent/soulagent/<version>/skills/run/`, or
+  under `CODEX_HOME` when that is set
+
+Every run also shows the folder, after `--agent-dir` in its `soulrun` command.
+
+[PRIVACY.md](PRIVACY.md) lists what each holds and how to remove it.
+
+## 6. After editing `soulagent/`
+
+Edit only `soulagent/` in the repository, not the plugin copies: a sync
+overwrites them from it. Then, from the repository root on Windows:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\sync_codex_plugin.ps1
+powershell -ExecutionPolicy Bypass -File scripts\sync_claude_plugin.ps1
+powershell -ExecutionPolicy Bypass -File scripts\release_check.ps1
+```
+
+The first two refresh the plugin copies; the release check covers both
+indexes, AISP validation, `soulagent/SKILL.md` and the plugin copies, and needs
+PyYAML. A stale index is rewritten with
+`python -B soulagent\aisp\aisp_list.py --json` or
+`python -X utf8 -B soulagent\aiap\aiap_list.py --json`; a stale
+`soulagent/SKILL.md` with `python -B scripts\soulagent_skill_md.py --write`,
+after reading the difference `--check` prints. Passing these checks proves the
+static rules only, not that a runtime enforces them.
+
+## 7. If something goes wrong
+
+- **`soulagent:run` is not listed**: in Claude Code run `/reload-plugins` or
+  restart; in Codex start a new session and look at `codex plugin list`.
+- **SoulRun was just installed, but the request was not run**: the `soulrun`
+  command is probably not on your PATH. Add the scripts folder of that Python to
+  PATH, restart Claude Code or Codex, and ask again.
+- **A stock analysis has no data**: allow web search or page reading in your
+  host.
+- **Anything else**: this check prints OK, WARN or FAIL lines and starts no
+  run:
+
+```text
+soulrun --doctor --agent-dir "<the agent folder>" --soulrun-cache-dir "<your working folder>/.soulrun_cache"
+```
+
+Its WARN line `registry scripts` is normal here: it names the folder's own two
+index scripts. Keep them.
 
 ---
 
-## 1. Scope
-
-What this guide adds beyond the [README](README.md): hands-on walkthroughs for each task type, an AIAP package reference, and the engine's orchestration internals. For install, invocation, and host-specific plugin details, see the README.
-
-## 2. Host modes (recap)
-
-SoulAgent currently ships three adapters:
-
-- **Claude Code plugin**: `claude_code_plugin/` -> `/soulagent:run <task>`
-- **Codex plugin**: `codex_plugin/` -> `Use $soulagent-run ...`
-- **Host-neutral Form 2**: point a capable agent directly at `start.aisop.json`
-
-The adapters are alternative host entry points around the same bundled engine, not runtime toggles.
-
-## 3. Task type — Chat (`direct_reply`)
-
-- **When**: conversational / general messages with no specialized package match.
-- **Path**: Router `match` → `no_match` → direct reply (no engine, no sub-agent — the lightest path).
-- **Example**: `/soulagent:run 你好` or `Use $soulagent-run to run SoulAgent for hello.`
-
-- **Context read**: the router reads the current `user_message`, the package registry, and the intent classifier package when the match is uncertain. It does not need production-file writes or sub-agent dispatch for this path.
-- **Output shape**: final user-facing replies should be returned directly in the user's language. No `Router:` / `Engine:` debug prefix should be exposed unless the user asks for diagnostics.
-- **Good first smoke**: `hello`, `what can you do`, or a short bilingual greeting. These verify plugin loading and bootstrap routing without touching heavier AIAP packages.
-
-## 4. Task type — Yijing divination (`normal` mode)
-
-- **Invocation**: `/soulagent:run 帮我算一卦：<your question>` or `Use $soulagent-run to cast a Yijing hexagram: <your question>`
-- **Flow**: `Start → NLU → CastHexagram → InterpretHexagram → GiveAdvice → SaveRecord → endNode`
-- **Mechanics**: three-coin method (6 casts), 64-hexagram identification, changing lines, derived hexagram.
-- **Persistence**: records are saved under the active adapter's bundled `soulagent/aiap/soulbot_yijing_divination_aiap/yijing_history/` directory (git-ignored and rejected by release checks).
-
-- **Reading frame**: the package is for cultural learning and reflective interpretation. Treat the result as symbolic guidance, not financial, legal, medical, or safety-critical advice.
-- **Repeat-divination guard**: if the user repeatedly asks the same decision question, prefer summarizing the prior reading and ask whether they want a fresh cast before continuing.
-- **History**: `yijing_history/` is runtime data only. It is git-ignored, rejected by release checks, and should be cleared before packaging or publishing.
-- **Privacy**: do not place private user questions into source-controlled examples, test fixtures, screenshots, or docs.
-
-## 5. Task type — Creator evolution (`node` mode)
-
-- **Invocation**: `/soulagent:run 使用 creator 进化 <package>` or `Use $soulagent-run to create or evolve an AIAP package.`
-- **Weight**: heaviest path — full pipeline, multiple sub-agents dispatched through the active host's real sub-agent mechanism, can take minutes. If the host cannot dispatch sub-agents, the orchestrator must stop and report the missing capability.
-- **Authorization**: by default the engine will NOT modify production files; a real evolution must be explicitly authorized and runs all the way through ReviewFinalize.
-
-- **Request shape**: name the target package and desired change explicitly, for example `use creator to evolve <package>: add typed error routing and update docs`.
-- **ReviewFinalize**: a production evolution should reach the final review gate, recompute governance hashes, keep TRI-SYNC metadata aligned, and preserve user sovereignty gates.
-- **Dispatch audit**: read dispatch records as evidence that agent-mode nodes were actually dispatched through the host mechanism. Do not treat a claimed dispatch as proof unless the audit supports it.
-- **ThreeDimTest scores**: use them as review signals, not automatic truth. A low score should trigger investigation; a high score still needs source and behavior checks.
-
-## 6. AIAP package reference
-
-| Package | Mode | Entry file | Typical path | Trust note |
-|---|---|---|---|---|
-| `soulbot_creator_evolution` | node | `aiap/soulbot_creator_evolution_aiap/main.aisop.json` | research -> generate/modify -> validate -> review -> finalize | Highest impact; requires explicit user authorization before production edits |
-| `soulbot_yijing_divination` | normal | `aiap/soulbot_yijing_divination_aiap/main.aisop.json` | NLU -> cast -> interpret -> advise -> save | Cultural/reflective only; no high-stakes decisions |
-| `soulbot_intent_classifier` | support | `soulbot_intent_classifier_aiap/main.aisop.json` | classify -> route | Router support package; should stay lightweight and deterministic where possible |
-
-## 7. Orchestration internals
-
-See the README "How it runs internally" chain. The four terminal-orchestrator disciplines — DISPATCH / PYTHON_TOOLS / SOVEREIGNTY / SCOPE — are defined in `start.aisop.json`'s `RunEngine.step2`.
-
-- **Node loop**: the router selects a package and mode, then the engine advances node by node until a terminal status, user gate, or error path.
-- **Cache lifecycle**: each run uses an execution cache turn directory with `_index.json`, node payloads, audit files, and status records. Mutate it through bundled tools such as `agent_update_index.py` and `agent_write_node_cache.py`.
-- **RESUME**: when `_index.json` contains an in-progress turn waiting on the user, the next invocation resumes that turn instead of creating a new one.
-- **Dispatch records**: agent-mode nodes must leave enough audit evidence to show what was dispatched, which host mechanism was used, and how the result re-entered the engine.
-
-## 8. Sovereignty & user gates
-
-When the engine reaches a decision that is yours, it halts at `WAITING_USER` and asks. Answer by invoking again with your reply (`/soulagent:run <answer>`); `start.py` reuses the in-progress turn and resumes the same node.
-
-- **Gate types**: confirmation, rejection, timeout, and review/finalize gates can all pause execution.
-- **Required check**: after every terminal-status node, run `user_gate_audit.py --enforce` before continuing or reporting completion.
-- **Never auto-approve**: do not convert the original task text into permission to modify files, skip review, publish, push, or answer a sovereignty prompt on the user's behalf.
-- **Reply discipline**: on `WAITING_USER`, relay only the pending gate question and wait for the next user message.
-
-## 9. Writing your own AIAP package
-
-- **Layout**: place each package under `soulagent/aiap/<name>_aiap/` with at least `main.aisop.json`, `AIAP.md`, `agent_card.json`, and any package-local `tool_dirs/` resources it declares.
-- **Registration**: packages are discovered from the active bundled `soulagent/aiap/` directory. After adding a package, resync plugin engine copies with `scripts/sync_plugin_engines.ps1`.
-- **Modes**: use `normal` for inline deterministic flows, `lite` for lightweight assisted paths, and `node` when host sub-agent dispatch is required.
-- **Governance**: keep quality baseline, governance hash, and documentation aligned. Do not publish runtime caches or user data as package source.
-
-## 10. Troubleshooting (deep)
-
-See the README troubleshooting table for common cases.
-
-- **Release gate**: run `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\release_check.ps1` from the repository root before publishing.
-- **Cache diagnostics**: inspect the current turn directory and `_index.json`, then use bundled audit tools rather than editing cache JSON manually.
-- **Dispatch severity**: treat non-OK dispatch audit severities as release blockers for node-mode packages until explained.
-- **Long sessions**: if a run appears stuck, check whether it is waiting on a user gate before restarting; restarting may abandon the in-progress turn.
-
----
-
-Align Axiom 0: Human Sovereignty and Wellbeing. Version: SoulAgent V1.0.0. www.soulagent.dev
+Align Axiom 0: Human Sovereignty and Wellbeing. Version: SoulAgent V1.1.0. www.soulagent.dev

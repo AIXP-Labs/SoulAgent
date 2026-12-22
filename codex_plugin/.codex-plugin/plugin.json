@@ -1,7 +1,7 @@
 {
   "name": "soulagent",
-  "version": "1.0.0",
-  "description": "SoulAgent / SoulBot Execute Engine for Codex. Orchestrate the bundled AISOP/AIAP engine for chat, Yijing divination, and AIAP create/evolve tasks; execution stays local and starts from the bundled start.aisop.json.",
+  "version": "1.1.0",
+  "description": "SoulBot's default agent for Codex: the skill soulagent:run runs its programs (I Ching readings, US stock analysis, AISP skill creation) through SoulRun; SoulAgent itself carries no engine.",
   "author": {
     "name": "SoulAgent.dev",
     "email": "noreply@SoulAgent.dev",
@@ -10,22 +10,36 @@
   "homepage": "https://soulagent.dev/",
   "repository": "https://github.com/AIXP-Labs/SoulAgent",
   "license": "Apache-2.0",
-  "keywords": ["ai", "agent", "skill", "aisop", "aiap", "soulbot", "codex", "yijing"],
+  "keywords": [
+    "ai",
+    "agent",
+    "skill",
+    "aisp",
+    "aiap",
+    "aisop",
+    "soulbot",
+    "soulrun",
+    "yijing",
+    "codex"
+  ],
   "skills": "./skills/",
   "interface": {
     "displayName": "SoulAgent",
-    "shortDescription": "Run the SoulBot Execute Engine from Codex.",
-    "longDescription": "SoulAgent packages the SoulBot Execute Engine as a Codex skill. The skill reads the bundled start.aisop.json bootstrap, runs start.py locally, and follows the AISOP/AIAP graph while preserving human sovereignty gates.",
+    "shortDescription": "SoulBot's default agent, run through SoulRun.",
+    "longDescription": "SoulAgent packages one agent folder as the skill run: an entry SKILL.md, SoulBot's AIAP programs in aiap/ and the AISP skill creator in aisp/. The entry starts SoulRun on the folder; SoulRun picks the program that fits the request and asks when it is unclear. SoulRun is a Python package (Python 3.11 or newer with pip); the skill asks before installing it from PyPI, and without it the request is not run.",
     "developerName": "SoulAgent.dev",
     "category": "Productivity",
-    "capabilities": ["Interactive", "Read", "Write"],
+    "capabilities": [
+      "Read",
+      "Write"
+    ],
     "websiteURL": "https://soulagent.dev/",
     "privacyPolicyURL": "https://github.com/AIXP-Labs/SoulAgent/blob/main/PRIVACY.md",
     "termsOfServiceURL": "https://github.com/AIXP-Labs/SoulAgent/blob/main/LICENSE",
     "defaultPrompt": [
-      "Use $soulagent-run to run SoulAgent for hello.",
-      "Use $soulagent-run to cast a Yijing hexagram.",
-      "Use $soulagent-run to create or evolve an AIAP package."
+      "Use SoulAgent for an I Ching reading: should I change jobs next month?",
+      "Use SoulAgent to analyze MSFT.",
+      "Use SoulAgent to create an AISP skill."
     ],
     "brandColor": "#2563EB",
     "screenshots": []

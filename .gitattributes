@@ -8,3 +8,9 @@
 *.ico binary
 *.pdf binary
 *.zip binary
+
+# The SoulBot programs are kept byte for byte: their manifests record raw-byte
+# SHA-256 values (for example of save_record.py), and some files use CRLF.
+soulagent/aiap/** -text
+claude_code_plugin/skills/run/aiap/** -text
+codex_plugin/skills/run/aiap/** -text

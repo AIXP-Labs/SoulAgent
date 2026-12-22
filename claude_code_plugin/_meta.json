@@ -2,15 +2,36 @@
   "owner": "AIXP-Labs",
   "slug": "soulagent",
   "displayName": "SoulAgent",
-  "description": "SoulBot Execute Engine as a Claude Code skill / plugin. Your current session orchestrates the full AIAP engine — chat, Yijing divination, and creating / evolving any AIAP agent program. Glass-box, sovereignty-first (Axiom 0), no API key required.",
+  "description": "SoulBot's default agent as a Claude Code plugin: one skill, run, that you start with /soulagent:run to run its programs (I Ching readings, US stock analysis, AISP skill creation) through SoulRun; SoulAgent itself carries no engine.",
   "license": "Apache-2.0",
   "homepage": "https://soulagent.dev/",
   "repository": "https://github.com/AIXP-Labs/SoulAgent",
-  "author": { "name": "SoulAgent.dev", "email": "noreply@SoulAgent.dev" },
-  "keywords": ["ai", "agent", "skill", "aisop", "aiap", "soulbot", "claude-code", "yijing"],
-  "engine": { "name": "SoulBot Execute Engine" },
-  "latest": {
-    "version": "1.0.0"
+  "author": {
+    "name": "SoulAgent.dev",
+    "email": "noreply@SoulAgent.dev"
   },
-  "history": []
+  "keywords": [
+    "ai",
+    "agent",
+    "skill",
+    "aisp",
+    "aiap",
+    "aisop",
+    "soulbot",
+    "soulrun",
+    "yijing",
+    "claude-code"
+  ],
+  "runtime": {
+    "isRuntime": false,
+    "executionBoundary": "The programs run only through SoulRun (soulrun>=1.0.4), started by skills/run/SKILL.md; without it the request is not run."
+  },
+  "latest": {
+    "version": "1.1.0"
+  },
+  "history": [
+    {
+      "version": "1.0.0"
+    }
+  ]
 }

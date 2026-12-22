@@ -2,11 +2,25 @@
   "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
   "name": "soulagent",
   "displayName": "SoulAgent",
-  "version": "1.0.0",
-  "description": "SoulBot Execute Engine as a Claude Code skill / plugin. Your current session orchestrates the full AIAP engine — chat, Yijing divination, and creating / evolving any AIAP agent program. Glass-box, sovereignty-first (Axiom 0), no API key required.",
-  "author": { "name": "SoulAgent.dev", "email": "noreply@SoulAgent.dev" },
+  "version": "1.1.0",
+  "description": "SoulBot's default agent as a Claude Code plugin: one skill, run, that you start with /soulagent:run to run its programs (I Ching readings, US stock analysis, AISP skill creation) through SoulRun; SoulAgent itself carries no engine.",
+  "author": {
+    "name": "SoulAgent.dev",
+    "email": "noreply@SoulAgent.dev"
+  },
   "homepage": "https://soulagent.dev/",
   "repository": "https://github.com/AIXP-Labs/SoulAgent",
   "license": "Apache-2.0",
-  "keywords": ["ai", "agent", "skill", "aisop", "aiap", "soulbot", "yijing", "claude-code"]
+  "keywords": [
+    "ai",
+    "agent",
+    "skill",
+    "aisp",
+    "aiap",
+    "aisop",
+    "soulbot",
+    "soulrun",
+    "yijing",
+    "claude-code"
+  ]
 }

@@ -1,48 +1,67 @@
-# SoulAgent
+# SoulAgent Claude Code Plugin
 
-**SoulBot Execute Engine as a Claude Code skill / plugin.** Your current session orchestrates the full AIAP engine — chat, Yijing divination, and creating / evolving any AIAP agent program. Glass-box, sovereignty-first (Axiom 0), **no API key required**.
+This folder is a self-contained Claude Code plugin for SoulAgent. Its one skill,
+`skills/run/`, is a copy of the repository's agent folder `soulagent/`:
 
-> This directory (`claude_code_plugin/`) is the installable plugin. Source & full docs: [github.com/AIXP-Labs/SoulAgent](https://github.com/AIXP-Labs/SoulAgent) · [soulagent.dev](https://soulagent.dev/)
-
----
+```text
+claude_code_plugin/
+├── .claude-plugin/plugin.json
+├── _meta.json
+├── LICENSE
+├── NOTICE
+└── skills/
+    └── run/
+        ├── SKILL.md
+        ├── README.md
+        ├── LICENSE
+        ├── NOTICE
+        ├── aisp/
+        └── aiap/
+```
 
 ## Install
 
-**From the SoulAgent marketplace**:
-```
+```text
 /plugin marketplace add AIXP-Labs/SoulAgent
 /plugin install soulagent@soulagent
 ```
 
-Restart Claude Code after installing so the `/soulagent:run` command registers.
+For local development on Windows:
 
----
-
-## Usage
-
-Invoke the engine with `/soulagent:run <task>` — `<task>` is the engine's user message:
-
-```
-/soulagent:run hello                                          # chat
-/soulagent:run cast a Yijing hexagram — is today good for a release?
-/soulagent:run create an AIAP program: a daily to-do list     # create / evolve
+```powershell
+New-Item -ItemType Junction `
+  -Path   "$env:USERPROFILE\.claude\skills\soulagent" `
+  -Target "<path-to>\SoulAgent\claude_code_plugin"
 ```
 
-The session itself becomes the engine's terminal orchestrator: it physically reads the package-root `start.aisop.json` and runs it through to completion — classify intent → route → execute → reply.
+Restart Claude Code, then start the skill yourself, for example:
 
-## What it does
+```text
+/soulagent:run an I Ching reading: should I change jobs next month?
+/soulagent:run analyze MSFT
+/soulagent:run create an AISP skill
+```
 
-- **Chat** — direct, sovereignty-aligned replies.
-- **Yijing divination** — cast & interpret a hexagram for a question.
-- **Create / evolve AIAP programs** — scaffold a new AIAP agent package, or evolve an existing one through the full research → generate → review → finalize pipeline.
+`skills/run/SKILL.md` sets `disable-model-invocation: true`, so Claude does
+not start it on its own. It starts SoulRun on the folder; SoulRun picks the
+program in `aisp/` or `aiap/` that fits the request and asks when it is
+unclear. It checks the SoulRun version first and asks before installing or
+upgrading it.
 
-## Design
+From the repository root, run
+`powershell -ExecutionPolicy Bypass -File scripts\sync_claude_plugin.ps1` to
+refresh the copy, add `-Check` to verify it, or run `scripts\release_check.ps1`
+the same way for the full local gate. Do not edit the copy here. At each
+release, set `latest` in `_meta.json` and add the previous version to `history`.
 
-- **Glass-box** — every step is an inspectable AISOP/AIAP node; nothing is hidden behind an opaque API.
-- **Sovereignty-first (Axiom 0)** — never invents tasks; user gates are surfaced verbatim and never auto-approved.
-- **No API key** — runs on your existing Claude Code session (official CLI + subscription), no separate key or service.
-- **Scoped adapter tools** — `Read Write Task Bash(python *) Bash(python3 *)`; the adapter bootstraps the bundled engine through local Python and is invoked only on explicit `/soulagent:run` (`disable-model-invocation: true`). Some bundled AIAP packages declare optional web-search / web-fetch capabilities; if the host does not provide them, the orchestrator must degrade or stop instead of pretending they ran.
+## Boundary
 
-## License
+SoulAgent carries no engine. The plugin lets Claude Code find the agent folder;
+the programs run only through SoulRun. Without SoulRun the request is not run.
+The AIAP programs keep history inside their own folders while they run, which
+for an installed plugin is the plugin's copy; it is lost when the plugin is
+updated or reinstalled. With the development junction above, the history lands
+in this folder's `skills/run/`, and `sync_claude_plugin.ps1` and the release
+check stop until it is moved away.
 
-[Apache-2.0](./LICENSE) · © 2026 AIXP Labs · [soulagent.dev](https://soulagent.dev/)
+Local validation and generated README checks are not external trust proof.

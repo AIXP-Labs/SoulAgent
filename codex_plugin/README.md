@@ -1,65 +1,60 @@
 # SoulAgent Codex Plugin
 
-This is the repo-local Codex plugin for SoulAgent. It exposes one Codex skill:
-`soulagent-run` from `skills/run/`.
+This is the repo-local Codex plugin for SoulAgent. The repository marketplace
+points to this plugin at `codex_plugin/`. Its skill, `skills/run/` (named
+`soulagent:run` in Codex), is a copy of the repository's agent folder
+`soulagent/`: the entry `SKILL.md`, its `README.md`, the AISP creator in
+`aisp/` and SoulBot's AIAP programs in `aiap/`. Codex also finds the
+`SKILL.md` of an AISP skill, so the copy adds `agents/openai.yaml` with
+`allow_implicit_invocation: false` beside it; Codex's model then
+chooses only `run` by itself. Installation and this behavior were checked with
+Codex 0.166.0 (details in the repository's `ARCHITECTURE.md`); no program has been
+run in Codex yet.
 
-The skill is self-contained. Its `SKILL.md` is the Codex adapter, and the full
-SoulAgent engine lives below the same skill folder at `skills/run/soulagent/`.
-The adapter does not depend on absolute paths or on the repository root after
-installation.
+`skills/run/SKILL.md` starts SoulRun on the folder; SoulRun picks the program
+that fits the request and asks when it is unclear. The plugin does not run any
+program itself; without SoulRun the request is not run. The AIAP programs keep
+history inside their own folders while they run, which for an installed plugin
+is the plugin's copy. SoulRun also writes a lock file in that copy at every run,
+so Codex has to be allowed to write there.
 
-## Local Marketplace Smoke
+Up to 1.0.0 the skill was `soulagent-run` and carried its own engine; since
+1.1.0 it is `soulagent:run` and runs through SoulRun.
 
-From the SoulAgent repository root, register or refresh the local marketplace:
+## Install
+
+From the root of your local copy of the SoulAgent repository, register the
+local marketplace, then install the plugin from it (or pick it in `/plugins`
+inside Codex). This needs Codex 0.131.0 or newer (`codex --version`):
 
 ```powershell
 codex plugin marketplace add .
+codex plugin add soulagent@soulagent
 ```
 
-Then invoke the skill from Codex:
+Start a new Codex session after installing, then ask, for example, "Use
+SoulAgent for an I Ching reading: should I change jobs next month?".
 
-```text
-Use $soulagent-run to run SoulAgent for hello.
-Use $soulagent-run to cast a Yijing hexagram: is today good for a release?
-Use $soulagent-run to create or evolve an AIAP package.
-```
+To update, run `git pull` in that copy. After that, or after your own changes to
+it, first copy out any history and exported reports you want to keep:
+reinstalling replaces the installed copy, and what the programs saved in it is
+lost. Then run `codex plugin add soulagent@soulagent` again and
+start a new session.
 
-Current Codex CLI releases expose marketplace management commands, but not
-separate `codex plugin add`, `codex plugin list`, or `codex plugin validate`
-subcommands. For release validation, use:
+## Maintenance
+
+Codex has no `codex plugin validate`. For release validation, use the
+repository `release_check.ps1`: it checks that `skills/run/` matches
+`soulagent/` plus the policy files, and when `codex` is on PATH it runs an
+isolated marketplace-add smoke test with a temporary `CODEX_HOME`.
+
+`codex plugin marketplace upgrade soulagent` is for Git marketplace sources,
+not a local path marketplace registered from this checkout.
+
+Refresh the copy from the repository root with:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\release_check.ps1
+powershell -ExecutionPolicy Bypass -File scripts\sync_codex_plugin.ps1
 ```
 
-## Runtime Boundary
-
-SoulAgent is an execution engine package, not a hosted service. The Codex skill
-must read `soulagent/start.aisop.json`, run `python -B -X utf8
-soulagent/start.py "<task>"` locally, and then follow the engine bootstrap
-exactly.
-
-Agent-mode nodes require a host with a real sub-agent mechanism. If a Codex
-environment cannot dispatch sub-agents for an agent-mode node, the orchestrator
-must stop and report that missing capability rather than pretending the node was
-executed.
-
-## Sync
-
-Refresh all bundled engine copies and distribution `LICENSE` / `NOTICE` files
-from the repository root with:
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\sync_plugin_engines.ps1
-```
-
-Use `scripts\sync_plugin_engines.ps1 -Check` before release. It compares the
-root `soulagent/soulagent/` engine with both bundled plugin engine copies,
-checks distribution metadata copies, and rejects private runtime caches.
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\sync_plugin_engines.ps1 -Check
-```
-
-For backward compatibility, `scripts\sync_codex_plugin.ps1` remains as a
-Codex-only wrapper around `sync_plugin_engines.ps1 -Target codex`.
+Add `-Check` to the same command before release. Do not edit the copy here.

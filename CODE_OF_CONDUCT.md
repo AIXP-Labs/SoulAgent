@@ -19,7 +19,7 @@ Examples of behavior that contributes to a positive environment for our communit
 Examples of unacceptable behavior include:
 
 - Proposing modifications to SoulAgent or its underlying AIXP protocols (AISOP, AIAP, HSAW) that compromise, dilute, or bypass Axiom 0
-- Injecting behavioral directives (auto-approve / skip-confirmation) into the engine's sub-agent bootstrap, undermining the sovereignty (user-gate) guarantees
+- Injecting behavioral directives (auto-approve / skip-confirmation) into the entry `SKILL.md` or the bundled programs, undermining the sovereignty (user-gate) guarantees
 - Intentionally introducing "phantom tools" or unverified logic branches that increase the Nihil Density (Logical Entropy) of an agent
 - Mixing L0 (machine-parseable) and L1 (human-convincing) output mechanisms in ways designed to obfuscate the agent's true state from a human operator
 - Submitting AISOP programs with undeclared tools, hidden side effects, or misleading trust-level declarations
@@ -38,10 +38,10 @@ Any change request that is mathematically quantified to increase the logical ent
 
 ## Reporting
 
-Instances of unacceptable behavior may be reported to the AIXP Labs maintainers at the contact information listed in [SECURITY.md](SECURITY.md).
+Instances of unacceptable behavior may be reported to the AIXP Labs maintainers through the private report form linked in [SECURITY.md](SECURITY.md).
 
 All reports will be reviewed and investigated promptly and fairly.
 
 ---
 
-Align Axiom 0: Human Sovereignty and Wellbeing. Version: SoulAgent V1.0.0. www.soulagent.dev
+Align Axiom 0: Human Sovereignty and Wellbeing. Version: SoulAgent V1.1.0. www.soulagent.dev

@@ -11,18 +11,18 @@ Thank you for your interest in contributing to SoulAgent!
 > **External Pull Requests are not currently accepted.** If you have a proposal — bug report, feature idea, new AIAP package, or improvement — please open an issue describing it. If we agree it adds value, maintainers will implement it and credit you.
 >
 > This policy may be revisited in the future.
-
-> **Stage Status (v1.0.0)**
+>
+> **Stage Status (v1.1.0)**
 >
 > SoulAgent is at an early development stage. The processes below describe the *target* development model. Initial decisions are made by AIXP Labs core maintainers; the community discussion period scales as the contributor base grows.
 
 ## What SoulAgent Is
 
-SoulAgent packages the **SoulBot Execute Engine** as Claude Code and Codex skills, plus a host-neutral direct engine entry (Path A: official host CLI + subscription where applicable, no soulacp/ACP). It is part of the `soulbot.dev` Executor Layer — see [GOVERNANCE.md](GOVERNANCE.md). Contributions therefore touch one of four areas:
+SoulAgent is one SoulRun agent folder, `soulagent/`, holding programs of SoulBot's default agent, packaged as a Claude Code plugin and a Codex plugin. It carries no engine: the programs run through SoulRun, installed from PyPI, inside the user's own host session. It is part of the `soulbot.dev` Executor Layer — see [GOVERNANCE.md](GOVERNANCE.md). Contributions therefore touch one of four areas:
 
 1. **Packaging / skill layer** — `claude_code_plugin/`, `codex_plugin/`, `.agents/plugins/`, `.claude-plugin/`, `SKILL.md`, `plugin.json`, install/distribution
-2. **Engine / AIAP layer** — source engine at `soulagent/soulagent/`, plus bundled copies under `claude_code_plugin/skills/run/soulagent/` and `codex_plugin/skills/run/soulagent/` (deep protocol changes flow through `aiap.dev`)
-3. **Release tooling** — `scripts/sync_plugin_engines.ps1`, `scripts/sync_codex_plugin.ps1`, `scripts/release_check.ps1`, gitignore/release hygiene
+2. **Agent folder** — `soulagent/` (the entry `SKILL.md`, `aisp/`, `aiap/`); the plugins carry copies as `skills/run/`. The AIAP programs come from SoulBot and the AISP skills from the AISP release, so changes to the programs themselves go to those projects; engine changes go to SoulRun
+3. **Release tooling** — `scripts/soulagent_skill_md.py`, `scripts/sync_claude_plugin.ps1`, `scripts/sync_codex_plugin.ps1`, `scripts/release_check.ps1`, gitignore/release hygiene
 4. **Docs** — README, guides, architecture, privacy, security, this file, etc.
 
 ## How to Contribute
@@ -30,10 +30,10 @@ SoulAgent packages the **SoulBot Execute Engine** as Claude Code and Codex skill
 ### Reporting Issues
 
 - Use [GitHub Issues](https://github.com/AIXP-Labs/SoulAgent/issues) to report bugs, suggest features, or propose new packages
-- Include Claude Code or Codex CLI version, Python version, OS, and exact invocation
+- Include the Claude Code or Codex CLI version, the SoulRun version (`soulrun --version`), Python version, OS, and exact invocation
 - Provide minimal reproduction steps
 - For AISOP / AIAP-related issues, link to the relevant `.aisop.json` file
-- **Never paste private content** — scrub real paths, usernames, secrets, and `.execution_cache/` contents from logs (see [.gitignore](.gitignore))
+- **Never paste private content** — scrub real paths, usernames, secrets, and `.soulrun_cache/` contents and program history from logs (see [.gitignore](.gitignore) and [PRIVACY.md](PRIVACY.md))
 
 ### Discussion-Driven Development
 
@@ -46,22 +46,21 @@ SoulAgent packages the **SoulBot Execute Engine** as Claude Code and Codex skill
 
 ### Quality Standards
 
-- `python_tools/` follow the engine's existing style; Python 3.10+ type hints where practical
-- Always invoke `python` with at least `-X utf8` for any tool that reads/writes JSON containing non-ASCII / emoji; release/smoke checks use `python -B -X utf8` (Windows surrogate and pycache guard)
-- No wildcard imports; keep functions documented
-- Before release, run `python -m pip install -r requirements-dev.txt`, then `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\release_check.ps1`; GitHub Actions runs the same gate on push, pull request, and manual dispatch with the approved anonymous release metadata.
-- For final local release verification with both host CLIs installed, run `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\release_check.ps1 -RequireHostCli`.
+- Edit `soulagent/`, never the plugin copies; refresh them with `scripts\sync_claude_plugin.ps1` and `scripts\sync_codex_plugin.ps1`
+- `soulagent/SKILL.md` is generated: change `scripts/soulagent_skill_md.py` and run it with `--write`
+- Invoke `python` with `-X utf8` for tools that print non-ASCII text, as the release check does for `aiap_list.py`
+- Before release, run `python -m pip install -r requirements-dev.txt`, then `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\release_check.ps1`; GitHub Actions runs the same gate on push, pull request, and manual dispatch, without the checks that need the `claude` or `codex` command and without the documentation site, because `requirements-dev.txt` does not install MkDocs.
+- With `claude` or `codex` on PATH the release check also validates the Claude manifests and runs an isolated Codex marketplace smoke test; `-SkipClaude` and `-SkipCodex` turn these off.
 
 ### AISOP / AIAP Contributions
 
 Changes to AISOP blueprints (`.aisop.json`) or AIAP packages (`*_aiap/`) should:
 
-- Follow the [AIAP Protocol](https://github.com/AIXP-Labs/AIAP) specification
-- Maintain deterministic execution paths in mermaid graphs
-- Preserve the engine's four terminal-orchestrator disciplines (DISPATCH / PYTHON_TOOLS / SOVEREIGNTY / SCOPE)
-- Keep governance metadata (`AIAP.md`, `quality_baseline.json`, TRI-SYNC `governance_hash`) consistent
+- Be made in their source project first (SoulBot for the AIAP programs, AISP for the AISP skills), then copied here unmodified
+- Follow the [AIAP](https://github.com/AIXP-Labs/AIAP) or [AISP](https://github.com/AIXP-Labs/AISP) specification
+- Keep governance metadata (`AIAP.md`, `quality_baseline.json`, `governance_hash`) consistent
 - Never bake absolute paths (e.g. a real `$HOME`) into templates — keep them relative / placeholder
-- Keep bundled engine copies synchronized. `scripts/release_check.ps1` rejects Claude/Codex bundle drift and runtime/private artifacts.
+- Keep the plugin copies synchronized. `scripts/release_check.ps1` rejects Claude/Codex copy drift and run data.
 
 ### Bilingual Note
 
@@ -79,4 +78,4 @@ Copyright 2026 AIXP Labs AIXP.dev | SoulAgent.dev
 
 ---
 
-Align Axiom 0: Human Sovereignty and Wellbeing. Version: SoulAgent V1.0.0. www.soulagent.dev
+Align Axiom 0: Human Sovereignty and Wellbeing. Version: SoulAgent V1.1.0. www.soulagent.dev

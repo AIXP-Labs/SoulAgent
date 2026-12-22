@@ -1,0 +1,43 @@
+{
+  "manifest_version": "1.0",
+  "directory": "aisp_specification",
+  "snapshot_date": "2026-12-17",
+  "source_url": "https://github.com/AIXP-Labs/AISP/tree/main/specification",
+  "source_commit": "uncommitted-working-tree",
+  "snapshot_state": "working_tree_revision",
+  "snapshot_note": "Local internal protocol candidate copied from the working tree; no Git or network verification. Per-file hashes are local integrity only, not upstream commit or trust proof.",
+  "scope": "complete contents copied from the source specification directory; README.md and this manifest are local snapshot metadata",
+  "trust_boundary": "sha256 values provide local integrity evidence only; they do not prove upstream trust, safety, or provenance",
+  "files": [
+    {
+      "path": "AISP_Protocol_cn.md",
+      "bytes": 110850,
+      "sha256": "b9df41e4b21c3b6a5f30fc34ecaae06ce512d30105fd85e2b72bfe03b012070a"
+    },
+    {
+      "path": "AISP_Protocol.md",
+      "bytes": 119786,
+      "sha256": "58c2d9ccf89dc9a851317a5ebb2e49a82fed25186ce61a84b12b2c73f378e914"
+    },
+    {
+      "path": "aisp.proto",
+      "bytes": 11428,
+      "sha256": "ac788d614eafc9c033de510aaa9f65f67b216b7c4a698d908081c892277c1af5"
+    },
+    {
+      "path": "standards/AISP_Standard.core.aisop.json",
+      "bytes": 18312,
+      "sha256": "0b1074836a5615fa2227c584328847c6d83f65e8af2b78a4e47b3fb14faa2787"
+    },
+    {
+      "path": "standards/AISP_Standard.ecosystem.aisop.json",
+      "bytes": 8594,
+      "sha256": "074f2a4ec32bbba1e9ad8d6753b31e65e20cb94d36fbf0e1ff65ec1fdf5741f1"
+    },
+    {
+      "path": "standards/AISP_Standard.security.aisop.json",
+      "bytes": 8865,
+      "sha256": "88b8d18e34766870727b73e2ac8fe1c3a48f44175247755fa7ad780571a2b350"
+    }
+  ]
+}

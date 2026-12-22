@@ -1,181 +1,243 @@
-# SoulAgent Architecture — multi-host blueprint
+# SoulAgent Architecture
 
-> How SoulAgent stays portable across hosts (Claude Code, Gemini CLI, Codex, …) without the engine drifting into N divergent copies.
+## Design Goal
 
-## Two layers
+SoulAgent ships one SoulRun agent folder, `soulagent/`, holding programs of
+SoulBot's default agent, to two consumption paths:
 
-| Layer | What | Portable? |
+1. A self-contained Claude Code plugin whose skill, `skills/run/`, is a copy
+   of the agent folder; the user starts it as `/soulagent:run`.
+2. A self-contained Codex plugin with the same skill, plus a policy file beside
+   the nested AISP skill (see [Plugins](#plugins)).
+
+SoulAgent carries no engine. Up to 1.0.0 it bundled the SoulBot Execute Engine
+5.52 in three copies (the root and both plugins) with its own bootstrap
+(`start.py`, `start.aisop.json`); since 1.1.0 SoulRun, installed from PyPI, is
+the engine, as it is for SoulBot and SoulSkill.
+
+The practical design target is:
+
+1. Keep one entry: `soulagent/SKILL.md` starts SoulRun on the whole folder.
+2. Keep the programs native: AISP skills as `aisp/<id>/aisp.aisop.json` (the
+   id ends with `_aisp`),
+   AIAP programs as `aiap/<id>/main.aisop.json`.
+3. Treat `SKILL.md` as a host discovery bridge, never as the executable source
+   of truth.
+4. Keep validation honest: static validation and generated docs are not runtime
+   or external trust proof.
+5. Keep plugin exports exact: each plugin's `skills/run/` matches
+   `soulagent/` file for file, with no run data; the Codex copy adds only its
+   `agents/openai.yaml` policy files.
+
+## Layers
+
+| Layer | Path | Role |
 |---|---|---|
-| **Engine (core)** | `start.aisop.json` + `start.py` + `soulbot_execute_engine_aiap/` + `aiap/*_aiap/` + `soulbot_intent_classifier_aiap/` | ✅ host-neutral — any agent that can read files, run Python, and dispatch sub-agents can drive it |
-| **Adapter (shell)** | the per-host entry: a `SKILL.md`, a `plugin.json`, a command file, etc. | ❌ host-specific |
+| Entry | `soulagent/SKILL.md` | AIAP V1.0.0 `SKILL.md` template that starts `soulrun --agent-dir` on the folder |
+| Folder README | `soulagent/README.md` | Short, hand-written text for people who get the folder on its own; leaves the list of programs to `aisp/README.md` and `aiap/README.md` |
+| AISP skill | `soulagent/aisp/` | The AISP V1.0.0 release's creator skill, with its own generated `SKILL.md` |
+| AIAP programs | `soulagent/aiap/` | SoulBot's Yijing and stock programs |
+| Reference tools | `tools/aisp/`, `tools/aiap/` | Unmodified protocol tools used by the checks; not shipped in the plugins |
+| Scripts | `scripts/` | Entry generator, plugin sync, release gate |
+| Codex plugin | `codex_plugin/` | Repo-local Codex plugin with the same skill, plus Codex policy files |
+| Codex marketplace metadata | `.agents/plugins/marketplace.json` | Repo-local Codex marketplace index pointing to `./codex_plugin` |
+| Claude Code plugin | `claude_code_plugin/` | Self-contained Claude Code plugin with one skill, `run` |
+| Claude marketplace metadata | `.claude-plugin/marketplace.json` | Root marketplace index pointing to `./claude_code_plugin` |
 
-The engine is the value; the adapter is a thin per-host wrapper around it.
+## The Agent Folder
 
-## The isolation principle (why each adapter bundles its own engine)
-
-Once a skill/plugin is installed (junctioned into `~/.claude/skills/`, or unzipped, or marketplace-installed), it is **isolated to its own root**: it can only reach files *inside* its own tree via relative paths. A `..` that climbs above the plugin root escapes to the host's skills directory, **not** back to your repo.
-
-**Consequence**: you cannot have one shared engine directory that several sibling adapters reference relatively. **Each adapter must contain (bundle) the engine it runs.** (Attempts to keep the engine in a sibling dir outside the adapter root break — see the failed `soulagent/` + `claude_code_plugin/skills/` sibling layout.)
-
-## Path resolution per host
-
-| Host | Skill-dir variable | Engine reference |
-|---|---|---|
-| **Claude Code** | `${CLAUDE_SKILL_DIR}` (= the skill folder; for a plugin skill in `skills/run/`, that subdir) | `${CLAUDE_SKILL_DIR}\soulagent\start.aisop.json` |
-| **Codex** | the loaded skill folder | `soulagent/start.aisop.json` relative to `codex_plugin/skills/run/` |
-| **Generic / other** | none guaranteed | relative to the skill's own directory: `soulagent/start.aisop.json` |
-| **Any (Form 2)** | — | the agent reads `…/soulagent/start.aisop.json` directly; no SKILL.md needed |
-
-`start.py` self-locates the engine via `__file__`, so it works wherever it physically sits.
-
-## Current adapters
-
-```
-SoulAgent/                       ← repo root (docs + metadata)
-├── claude_code_plugin/          ← Claude Code adapter  →  /soulagent:run
-│   └── skills/run/{ SKILL.md(Claude), soulagent/(engine) }
-├── codex_plugin/                ← Codex adapter → soulagent-run skill
-│   └── skills/run/{ SKILL.md(Codex), soulagent/(engine) }
-└── soulagent/                   ← host-neutral adapter  (Form 2 / direct engine invocation)
-    └── { SKILL.md(generic), soulagent/(engine) }
+```text
+soulagent/
+├── SKILL.md
+├── README.md
+├── LICENSE
+├── NOTICE
+├── aisp/
+│   ├── README.md
+│   ├── aisp_list.py
+│   ├── aisp_list.json
+│   └── aisp_creator_evolution_aisp/
+└── aiap/
+    ├── README.md
+    ├── aiap_list.py
+    ├── aiap_list.json
+    ├── soulbot_yijing_divination_aiap/
+    └── soulbot_stock_analyzer_aiap/
 ```
 
-All adapters **bundle a full engine copy** today. That is correct for
-distribution (each ships self-contained) but means the copies **drift** when
-maintained by hand. `scripts/sync_plugin_engines.ps1` makes the Claude and
-Codex copies reproducible from `soulagent/soulagent/`, and
-`scripts/release_check.ps1`
-rejects drift across both the Claude and Codex bundled engine copies before
-release.
+SoulRun started with `--agent-dir` on this folder reads `aiap/` and `aisp/`.
+Before it chooses a program it runs each folder's index script with `--check`,
+using the Python that runs SoulRun, and rewrites a stale index where the
+folder is installed, so keep the indexes current in the repository.
+With no program named, every program in both folders is a candidate. SoulRun's
+routing step tells the agent to run the one program that fits the request, to
+ask the user with a recommendation when more than one fits (an AIAP program and
+an AISP skill of the same domain count as a tie), and to reply directly when
+none fits. SoulRun's routing does not use exclusions: from `aisp_list.json` it
+takes `when_to_use` but not `when_not_to_use`, and `aiap_list.json` has none.
+An AISP skill's exclusions (`when_not_to_use`) are part of its contract, which
+the agent reads once the skill has started. An AIAP program keeps its exclusions in the header
+of its `AIAP.md`; SoulRun reads that header but neither applies the exclusions
+nor shows them to the agent unless it asks for that part. Beyond the entry's
+own description only the checks in the program's own flow apply.
 
-## The drift problem → target maintenance pattern
+## The Entry
 
-Hand-maintaining N engine copies does not scale. The current repo now ships a
-Codex adapter with a sync script; the cleaner long-term shape is still:
+`soulagent/SKILL.md` is written by `scripts/soulagent_skill_md.py` from the
+AIAP V1.0.0 template in `tools/aiap/aiap_skill_md.py`. The JSON program is the
+template's, byte for byte, except:
 
-```
-repo/
-├── engine/                      ← SINGLE SOURCE OF TRUTH (not installed directly)
-│   └── start.aisop.json  start.py  aiap/  soulbot_execute_engine_aiap/  …
-├── adapters/
-│   ├── claude-code/             ← Claude shell (.claude-plugin/ + skills/run/SKILL.md)
-│   ├── gemini/                  ← Gemini shell
-│   └── codex/                   ← Codex shell
-├── build.ps1                    ← copies engine/ into each adapter at package time
-└── docs…
-```
+- `params.executor_command` is
+  `soulrun --agent-dir "<the folder of this SKILL.md>" ...` instead of
+  `soulrun --aiap "<the folder of this SKILL.md>" ...`;
+- the version requirement is `>=1.0.4`, declared explicitly;
+- three sentences that named one program's files (the summary, the second
+  non-negotiable rule and the first constraint of `unavailable`) name the
+  `aiap/` and `aisp/` folders instead; the summary also says the executor
+  asks the user when it is unclear which one fits.
 
-- **Dev time**: edit the engine **once** in `engine/`.
-- **Package time**: `build.ps1` copies `engine/` into each `adapters/<host>/` so every shipped artifact is self-contained and isolated.
-- This resolves isolation with **build-time copy**, not run-time cross-directory relative paths (which break).
+The header names the skill `run` (the folder's name in both plugins), gives
+its own description and license, adds two Claude Code keys,
+`disable-model-invocation: true` (only the user starts the skill, as in
+1.0.0) and `argument-hint`, and marks the text as adapted from the template
+rather than generated from an AIAP program; the title, comment markers and
+closing line are SoulAgent's own.
+The `protocol` and `bridge_mode` header values are kept from the template: the
+bootstrap is the AIAP V1.0.0 one and the file is an Agent Skills bridge; they do
+not claim that the programs in the folder conform to AIAP V1.0.0.
 
-> SoulAgent has not migrated to this layout yet. The current practical bridge is
-> `scripts/sync_plugin_engines.ps1` plus `scripts/release_check.ps1`; migrate to
-> a single `engine/` source when maintaining three engine copies becomes too
-> costly.
+The script stops when one of the reworded sentences no longer occurs exactly
+once in the template. Any other change in the template shows only as a
+difference: `--check` fails and prints it, and it is to be read before `--write`
+takes it over. The template's own launch values are never taken over, because
+the script sets the params. The AIAP reference check requires exactly one
+`--aiap` and does not accept this launch; `soulagent_skill_md.py --check`
+compares the whole text instead. The script needs PyYAML, which the AIAP
+template tools import.
 
-## Adding a new host adapter
+## Plugins
 
-1. Create `adapters/<host>/` with that host's entry format (its skill/command/plugin manifest).
-2. Reference the engine via the host's path mechanism (its skill-dir variable, or relative, or Form 2).
-3. Map the four engine disciplines (DISPATCH / PYTHON_TOOLS / SOVEREIGNTY / SCOPE) onto the host's sub-agent + shell capabilities. If the host can't dispatch sub-agents, `node`-mode packages won't run; `normal`/`lite` still work inline.
-4. Add a sync/build script that copies the engine into the new adapter and a `-Check` mode that rejects drift.
+Both plugins hold the agent folder as `skills/run/`, so the skill is named
+`run`:
 
-## The universal interface: Form 2
-
-The most portable entry needs **no adapter at all**: point any capable agent at `…/soulagent/start.aisop.json` and have it execute. Use this for hosts without a native skill format.
-
-## Cross-cutting rules
-
-- **Windows + UTF-8**: any `python` call handling non-ASCII / emoji JSON must use at least `python -X utf8`; smoke/release checks use `python -B -X utf8` (else `UnicodeEncodeError: surrogates not allowed`).
-- **`.gitignore`** at the repo root uses `**/` globs, so it excludes runtime/private artifacts (`.execution_cache/`, `conversation_context.json`, `yijing_history/`, `.nihil_backup/`, backup files, …) wherever an engine copy lives.
-- **Axiom 0** (Human Sovereignty and Wellbeing) and the sovereignty user-gate are immutable across every adapter.
-
----
-
-# SoulAgent 架构 —— 多宿主蓝图
-
-> SoulAgent 如何在多个宿主（Claude Code、Gemini CLI、Codex…）间保持可移植，而引擎不会裂成 N 份各自漂移的副本。
-
-## 两层
-
-| 层 | 是什么 | 可移植？ |
-|---|---|---|
-| **引擎（核心）** | `start.aisop.json` + `start.py` + `soulbot_execute_engine_aiap/` + `aiap/*_aiap/` + `soulbot_intent_classifier_aiap/` | ✅ 宿主中立 —— 任何能读文件、跑 Python、派 sub-agent 的 agent 都能驱动 |
-| **适配壳（shell）** | 每个宿主的入口：`SKILL.md`、`plugin.json`、命令文件等 | ❌ 宿主专属 |
-
-引擎是价值所在；适配壳只是包在它外面的一层薄宿主封装。
-
-## 隔离原则（为什么每个适配器都要自带引擎）
-
-skill/plugin 一旦安装（junction 进 `~/.claude/skills/`、解压、或市场安装），就被**隔离在自己的根里**：只能相对够到自己树内的文件。`..` 一旦爬出插件根，会跳到宿主的 skills 目录，**回不到**你的仓库。
-
-**后果**：没法让多个兄弟适配器相对共享同一个引擎目录。**每个适配器必须自带（打包）它要跑的引擎。**（把引擎放到适配器根**之外**的兄弟目录会坏 —— 见失败的 `soulagent/` + `claude_code_plugin/skills/` 兄弟布局。）
-
-## 各宿主的路径解析
-
-| 宿主 | 技能目录变量 | 引擎引用 |
-|---|---|---|
-| **Claude Code** | `${CLAUDE_SKILL_DIR}`（= 技能文件夹；插件技能在 `skills/run/` 则指该子目录） | `${CLAUDE_SKILL_DIR}\soulagent\start.aisop.json` |
-| **Codex** | 已加载的 skill 文件夹 | 相对 `codex_plugin/skills/run/` 的 `soulagent/start.aisop.json` |
-| **通用 / 其它** | 无保证 | 相对技能自身目录：`soulagent/start.aisop.json` |
-| **任意（Form 2）** | — | agent 直接读 `…/soulagent/start.aisop.json`，无需 SKILL.md |
-
-`start.py` 用 `__file__` 自定位引擎，所以放哪都能跑。
-
-## 当前的适配器
-
-```
-SoulAgent/                       ← 仓库根（文档 + 元数据）
-├── claude_code_plugin/          ← Claude Code 适配器  →  /soulagent:run
-│   └── skills/run/{ SKILL.md(Claude), soulagent/(引擎) }
-├── codex_plugin/                ← Codex 适配器 → soulagent-run skill
-│   └── skills/run/{ SKILL.md(Codex), soulagent/(引擎) }
-└── soulagent/                   ← 宿主中立适配器（形态 2 / 直接调用引擎）
-    └── { SKILL.md(通用), soulagent/(引擎) }
+```text
+<plugin>/
+└── skills/
+    └── run/
+        ├── SKILL.md
+        ├── README.md
+        ├── LICENSE
+        ├── NOTICE
+        ├── aisp/
+        └── aiap/
 ```
 
-所有适配器现在都**各自打包了一份完整引擎**。对分发是对的（各自自包含），但手工维护时这些副本会**漂移**。`scripts/sync_plugin_engines.ps1` 让 Claude 与 Codex 副本可从 `soulagent/soulagent/` 复现，`scripts/release_check.ps1` 会在发布前拒绝 Claude 与 Codex 两份打包引擎副本的漂移。
+The AISP skill inside keeps its own `SKILL.md`. SoulRun looks for programs
+only in folders under `aisp/` and `aiap/` that hold an entry file, so
+`README.md` is never a candidate. Hosts list skills from `SKILL.md` only, and
+they look to different depths:
 
-## 漂移问题 → 目标维护形态
+- Claude Code lists the skill folders directly under `skills/`: one skill,
+  `soulagent:run`. Because of `disable-model-invocation: true` its model does
+  not start it; the user does, with `/soulagent:run`.
+- Codex 0.166.0 also lists `SKILL.md` files deeper below `skills/` as skills
+  (its source looks up to six levels deep and skips hidden folders), so it finds
+  the AISP creator too. `scripts/sync_codex_plugin.ps1` therefore adds
+  `agents/openai.yaml`, whose `policy` sets `allow_implicit_invocation: false`,
+  beside every `SKILL.md` below `skills/run/` in the Codex copy (not beside the
+  entry). Codex then leaves such a skill out of the list its model chooses from,
+  so the model picks only `run` by itself. This was checked with Codex 0.166.0
+  while the folder held two AISP skills: with the plugin installed,
+  `codex debug prompt-input` listed `soulagent:run` and neither of the two. It
+  listed `run` although its `SKILL.md` sets `disable-model-invocation: true`, a
+  Claude Code key, so in Codex the model may still start `run` by itself when a
+  request fits, as it could in 1.0.0. No program has been run in Codex yet.
+  `soulagent/` itself never holds the policy files.
 
-手工维护 N 份引擎不可持续。当前仓库已加入 Codex 适配器与同步脚本；长期更干净的形态仍是：
+## Run Data
 
+The agent folder is written to while it runs, so it has to be writable where it
+is installed:
+
+- SoulRun takes the lock file `.registry.lock` in the agent folder for every
+  run, and rewrites `aisp_list.json` or `aiap_list.json` when an index is stale.
+- The Yijing program writes `yijing_history/` (with `._save_record/`
+  inside), `yijing_memory/` and `_tmp_record_*` files in its own folder.
+- The stock program writes `stock_history/`, `claim_ledger/`,
+  `calibration_history/`, `calibration_evidence/`, `feature_history/`,
+  `stock_alerts/`, `stock_reports/`, `watchlist.json` and `_tmp_*` files in its
+  own folder. Its signed report export also reads, and on first use creates,
+  `~/.soulbot/stock_signing_ed25519.key` outside the agent folder.
+- An evolution by the AISP creator writes `.version_history/` and
+  `.evolution_snapshot/` in the evolved skill's folder.
+
+SoulRun keeps its own runs in the cache folder the host passes with
+`--soulrun-cache-dir`. None of this belongs in the repository or a plugin. The
+sync scripts stop, without copying or deleting anything, when run data, a link,
+or anything other than `skills/run/` is found on either side; the release
+gate fails on the same names.
+
+The Yijing program's history clearing (`tool_dirs/clear_history.py`) checks for
+SoulBot's layout, a run cache inside the agent folder; with the entry's cache in
+the user's working folder it refuses, and the history has to be removed by
+hand.
+
+## Synchronization
+
+`soulagent/` is the source; the plugin copies are derived:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\sync_codex_plugin.ps1
+powershell -ExecutionPolicy Bypass -File scripts\sync_claude_plugin.ps1
 ```
-repo/
-├── engine/                      ← 唯一事实源（不直接安装）
-│   └── start.aisop.json  start.py  aiap/  soulbot_execute_engine_aiap/  …
-├── adapters/
-│   ├── claude-code/             ← Claude 壳（.claude-plugin/ + skills/run/SKILL.md）
-│   ├── gemini/                  ← Gemini 壳
-│   └── codex/                   ← Codex 壳
-├── build.ps1                    ← 打包时把 engine/ 拷进每个适配器
-└── docs…
+
+Before release, use drift checks:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\sync_codex_plugin.ps1 -Check
+powershell -ExecutionPolicy Bypass -File scripts\sync_claude_plugin.ps1 -Check
 ```
 
-- **开发期**：只在 `engine/` 改一次引擎。
-- **打包期**：`build.ps1` 把 `engine/` 拷进每个 `adapters/<host>/`，每个发行件自包含、各自隔离。
-- 用**构建期拷贝**解决隔离，而不是**运行期跨目录相对路径**（那会坏）。
+The checks compare `soulagent/` with each plugin's `skills/run/` by
+relative path and SHA-256, and report anything else under `skills/`. In the
+Codex copy they also expect the policy files described under
+[Plugins](#plugins), byte for byte; a sync writes them, and refuses when
+`soulagent/` holds one. They
+also require the `LICENSE` and `NOTICE` at each plugin's root and in
+`soulagent/` to equal the repository root's. When `soulagent/` and the root
+disagree, a sync refuses rather than choose one; at each plugin's root, a sync
+replaces the two files with the root's.
 
-> SoulAgent 还没迁到此布局。当前实用桥接是 `scripts/sync_plugin_engines.ps1` 加 `scripts/release_check.ps1`；当三份引擎副本维护成本继续升高时，再迁到唯一 `engine/` 源。
+## Release Gate
 
-## 新增一个宿主适配器
+Use `scripts/release_check.ps1` for the local gate. It covers:
 
-1. 建 `adapters/<host>/`，用该宿主的入口格式（它的 skill/command/plugin 清单）。
-2. 用该宿主的路径机制引用引擎（它的技能目录变量、相对路径、或 Form 2）。
-3. 把引擎四纪律（DISPATCH / PYTHON_TOOLS / SOVEREIGNTY / SCOPE）映射到该宿主的 sub-agent + shell 能力。若该宿主不能派 sub-agent，`node` 模式包跑不动；`normal`/`lite` 仍能 inline 跑。
-4. 增加同步/构建脚本，把引擎拷进新适配器，并提供 `-Check` 模式拒绝漂移。
+- the layout of `soulagent/` and the text of `soulagent/SKILL.md`
+- both registry indexes
+- AISP validation and generated `README.md` and `SKILL.md` checks of the AISP skill
+- Markdown links
+- the documentation site, with a strict build in a temporary folder, when MkDocs
+  and Material for MkDocs are installed
+- plugin drift, including the Codex policy files
+- Codex marketplace-add smoke with isolated `CODEX_HOME`, when `codex` is available
+- Claude marketplace and plugin validation when `claude` is available
+- with or without either CLI: every manifest parses and names `soulagent`, and the
+  version agrees across the manifests, `_meta.json`, the newest CHANGELOG entry
+  and its link, the README badges and project lines, and every
+  "Version: SoulAgent" footer
+- that no cache, build output or run data, by the names the scripts list, is
+  left anywhere in the repository
 
-## 通用入口：Form 2
+## Source References
 
-最可移植的入口**完全不需要适配器**：让任何能干的 agent 指向 `…/soulagent/start.aisop.json` 执行即可。没有原生 skill 格式的宿主用这个。
+- AISP skill and tools: <https://github.com/AIXP-Labs/AISP>, tag `v1.0.0`
+  (`examples/aisp/`, `tools/`): AISP creator 1.1.0. SoulBot's default agent
+  carries its own copy of this skill (1.1.1); it does not pass the AISP V1.0.0
+  validator, so SoulAgent takes the released one.
+- AIAP template tools: <https://github.com/AIXP-Labs/AIAP>, tag `v1.0.0`
+  (`tools/`)
+- AIAP programs: SoulBot, `examples/simple/aiap_store/` (Yijing 1.24.5,
+  stock 2.4.0)
 
-## 横切规则
-
-- **Windows + UTF-8**：凡处理含非 ASCII / emoji JSON 的 `python` 调用至少要 `python -X utf8`；smoke/release 检查统一用 `python -B -X utf8`（否则 `UnicodeEncodeError: surrogates not allowed`）。
-- **`.gitignore`** 在仓库根用 `**/` 通配，所以无论引擎副本在哪，都能排除运行期/私密产物（`.execution_cache/`、`conversation_context.json`、`yijing_history/`、`.nihil_backup/`、备份文件等）。
-- **Axiom 0**（Human Sovereignty and Wellbeing）与主权用户门在每个适配器里都不可变。
-
----
-
-Align Axiom 0: Human Sovereignty and Wellbeing. Version: SoulAgent V1.0.0. www.soulagent.dev
+The tool copies serve local generation and checks only. None of these copies
+proves by itself that it is authentic or up to date.
